@@ -39,15 +39,13 @@ function CreditDisplay({
       className={cn(
         "inline-flex items-baseline gap-1 font-mono tabular-nums",
         sizeClasses[size],
-        emphasize && "arena-text-glow text-foreground",
+        emphasize && "text-foreground",
         !emphasize && "text-foreground",
         className,
       )}
     >
       <span>{formatCredits(amount)}</span>
-      <span className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
-        cr
-      </span>
+      <span className="text-xs text-muted-foreground">cr</span>
     </span>
   );
 }

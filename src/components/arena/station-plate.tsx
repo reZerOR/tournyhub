@@ -1,7 +1,6 @@
 import * as React from "react";
 import { cn } from "cn";
 
-
 /*
   StationPlate — one station of the Setup console. The pennant names the
   station, the monospace readout on the right carries its live count, and
@@ -39,34 +38,32 @@ function StationPlate({
       data-slot="station-plate"
       data-variant={variant}
       className={cn(
-        "dashboard-panel flex flex-col overflow-hidden rounded-xl",
+        "dashboard-panel flex flex-col overflow-hidden rounded-[14px]",
         className,
       )}
       {...props}
     >
-      <div className="flex items-center justify-between gap-x-4 border-b border-border/70 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-border/70 px-4 py-2.5">
         {variant === "station" ? (
-          <h2 className="min-w-0 font-heading text-base font-semibold tracking-tight text-foreground sm:text-lg">
+          <h2 className="min-w-0 font-heading text-[0.9375rem] font-semibold text-foreground">
             {label}
           </h2>
         ) : (
-          <h2 className="min-w-0 truncate text-sm font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+          <h2 className="min-w-0 truncate text-sm font-semibold text-foreground">
             {label}
           </h2>
         )}
         {stat ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground tabular-nums">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground tabular-nums">
             {stat}
           </div>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-5 px-4 py-4 sm:px-5 sm:py-5">
-        {children}
-      </div>
+      <div className="flex flex-col gap-5 p-4">{children}</div>
 
       {footer ? (
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/70 bg-muted/25 px-4 py-3 sm:px-5">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/70 px-4 py-2.5">
           {footer}
         </div>
       ) : null}
@@ -100,7 +97,7 @@ function StationGroup({
       {...props}
     >
       <div className="flex items-baseline justify-between gap-x-3">
-        <h3 className="shrink-0 text-[0.7rem] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+        <h3 className="shrink-0 text-xs font-semibold text-foreground">
           {label}
         </h3>
         {hint ? (

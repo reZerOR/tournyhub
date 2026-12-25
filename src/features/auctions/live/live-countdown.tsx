@@ -44,24 +44,24 @@ export const LiveCountdown = memo(function LiveCountdown({
   if (compact) {
     if (finalizing || remaining === 0)
       return (
-        <span className="animate-pulse text-[10px] font-semibold text-emerald-400">
+        <span className="animate-pulse text-xs font-semibold text-success">
           Finalizing Sale…
         </span>
       );
     if (warningDeadline && remaining !== null)
       return (
-        <span className="animate-pulse text-[10px] font-bold text-amber-400">
+        <span className="animate-pulse text-xs font-bold text-warning">
           Closing in {remaining.toFixed(1)}s
         </span>
       );
     if (closeDeadline && remaining !== null && remaining <= 5)
       return (
-        <span className="animate-pulse text-[10px] font-bold text-amber-400">
+        <span className="animate-pulse text-xs font-bold text-warning">
           Anti-Snipe: {remaining.toFixed(1)}s
         </span>
       );
     return fallbackLabel ? (
-      <span className="text-[10px] text-muted-foreground">{fallbackLabel}</span>
+      <span className="text-xs text-muted-foreground">{fallbackLabel}</span>
     ) : null;
   }
 
@@ -70,14 +70,14 @@ export const LiveCountdown = memo(function LiveCountdown({
     return (
       <p
         aria-live="assertive"
-        className="text-sm font-bold text-emerald-400 sm:text-base"
+        className="text-sm font-bold text-success sm:text-base"
         role="status"
       >
         Finalizing…
       </p>
     );
   return warningDeadline ? (
-    <p className="animate-pulse text-sm font-bold text-amber-400 tabular-nums sm:text-base">
+    <p className="animate-pulse text-sm font-bold text-warning tabular-nums sm:text-base">
       Closing in {remaining.toFixed(1)}s
     </p>
   ) : (

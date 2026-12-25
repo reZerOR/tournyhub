@@ -121,7 +121,7 @@ export function AppSidebar({
       className="app-shell-sidebar border-sidebar-border"
       collapsible="icon"
     >
-      <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-3">
+      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border px-3">
         <Link
           className="flex items-center gap-3 overflow-hidden rounded-lg px-1 py-1 text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           href="/app"
@@ -129,13 +129,13 @@ export function AppSidebar({
         >
           <Image
             alt=""
-            className="size-8 shrink-0"
+            className="size-7 shrink-0"
             height={32}
             src="/tournyhub_icon.svg"
             width={32}
           />
           <div className="flex min-w-0 flex-1 items-center justify-between gap-2 group-data-[collapsible=icon]:hidden">
-            <span className="font-heading text-lg font-semibold tracking-tight">
+            <span className="font-heading text-[0.9375rem] font-semibold tracking-tight">
               Tourny<span className="text-neon">Hub</span>
             </span>
             <Badge
@@ -220,7 +220,9 @@ export function AppSidebar({
               tooltip={userLabel}
             >
               <Avatar size="sm">
-                {user?.image && <AvatarImage alt={userLabel} src={user.image} />}
+                {user?.image && (
+                  <AvatarImage alt={userLabel} src={user.image} />
+                )}
                 <AvatarFallback>{userInitials}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">

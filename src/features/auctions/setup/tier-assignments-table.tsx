@@ -29,7 +29,6 @@ import {
   X,
 } from "lucide-react";
 
-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -162,7 +161,9 @@ export function TierAssignmentsTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -185,7 +186,7 @@ export function TierAssignmentsTable({
                 {entry.displayName}
               </span>
               {entry.role && (
-                <Badge className="text-[11px]" variant="secondary">
+                <Badge className="text-xs" variant="secondary">
                   {entry.role}
                 </Badge>
               )}
@@ -261,7 +262,7 @@ export function TierAssignmentsTable({
                 <SelectTrigger
                   aria-label={`Tier for ${assignment.displayName}`}
                   className={cn(
-                    "h-8 w-44 text-xs ml-auto",
+                    "ml-auto h-8 w-44 text-xs",
                     currentTier
                       ? "font-medium text-foreground"
                       : "text-muted-foreground",
@@ -319,7 +320,6 @@ export function TierAssignmentsTable({
           return posA - posB;
         },
       },
-
     ],
     [onAssignSingle, pending, teamCount, tierCounts, tierMap, tiers],
   );
@@ -389,7 +389,6 @@ export function TierAssignmentsTable({
     }
   }
 
-
   return (
     <div className="flex flex-col gap-4">
       {/* Search, Filter, and Bulk Actions Toolbar */}
@@ -398,7 +397,7 @@ export function TierAssignmentsTable({
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Search Input */}
             <div className="relative min-w-[14rem] sm:w-72">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-8 text-sm"
                 onChange={(e) => setGlobalFilter(e.target.value)}
@@ -475,9 +474,9 @@ export function TierAssignmentsTable({
 
         {/* Bulk Action Bar (appears when rows are selected) */}
         {selectedCount > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/10 px-3.5 py-2.5 transition-all">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-warning/30 px-3.5 py-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-foreground">
-              <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+              <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                 {selectedCount}
               </span>
               <span>
@@ -527,7 +526,7 @@ export function TierAssignmentsTable({
                 onValueChange={handleBulkAssign}
                 value={bulkActionValue}
               >
-                <SelectTrigger className="h-8 w-56 text-xs bg-background">
+                <SelectTrigger className="w-56">
                   <SelectValue placeholder="Choose a tier..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -604,7 +603,7 @@ export function TierAssignmentsTable({
                       header.column.id === "displayName" &&
                         "w-full min-w-[180px]",
                       header.column.id === "tierId" &&
-                        "w-[240px] text-right pr-4",
+                        "w-[240px] pr-4 text-right",
                     )}
                     key={header.id}
                   >
@@ -633,7 +632,7 @@ export function TierAssignmentsTable({
                         cell.column.id === "displayName" &&
                           "w-full min-w-[180px]",
                         cell.column.id === "tierId" &&
-                          "w-[240px] text-right pr-4",
+                          "w-[240px] pr-4 text-right",
                       )}
                       key={cell.id}
                     >
@@ -646,10 +645,9 @@ export function TierAssignmentsTable({
                 </TableRow>
               ))
             ) : (
-
               <TableRow>
                 <TableCell
-                  className="h-36 whitespace-normal text-center"
+                  className="h-36 text-center whitespace-normal"
                   colSpan={columns.length}
                 >
                   {assignments.length === 0 ? (

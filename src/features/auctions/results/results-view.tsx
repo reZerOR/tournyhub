@@ -199,7 +199,7 @@ function TeamRoster({
 
 function PlayerDetailsSection({ view }: { view: AuctionResultsView }) {
   return (
-    <div className="rounded-xl border bg-muted/20">
+    <div className="rounded-[14px] bg-card shadow-module">
       <details>
         <summary className="flex cursor-pointer flex-wrap items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors select-none hover:bg-muted/30">
           <Users className="size-4 text-muted-foreground" aria-hidden />

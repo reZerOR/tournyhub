@@ -119,7 +119,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
   >("tiers");
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/60 shadow-sm backdrop-blur-md transition-all">
+    <div className="overflow-hidden rounded-[14px] bg-card shadow-module">
       {/* Drawer Toggle Header */}
       <button
         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/20 sm:px-6"
@@ -133,7 +133,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
           <span className="font-display text-sm font-bold text-foreground">
             Organizer Administration & Controls
           </span>
-          <span className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <span className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-xs text-muted-foreground">
             Tiers, Rounds & Corrections
           </span>
         </div>
@@ -152,14 +152,14 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
       {isOpen && (
         <div className="flex flex-col gap-5 border-t border-border/60 p-4 sm:p-6">
           {/* Tab Selection */}
-          <div className="flex flex-wrap gap-2 border-b border-border/50 pb-3">
+          <div className="flex flex-wrap items-center gap-0.5 rounded-[10px] bg-muted p-1">
             {rulesMode === "tiered" && (
               <button
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
                   activeTab === "tiers"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => setActiveTab("tiers")}
                 type="button"
@@ -172,10 +172,10 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
             {lifecycle === "paused" && (
               <button
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
                   activeTab === "corrections"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => setActiveTab("corrections")}
                 type="button"
@@ -188,10 +188,10 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
             {lifecycle === "paused" && (
               <button
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
                   activeTab === "direct-sale"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
                 onClick={() => setActiveTab("direct-sale")}
                 type="button"
@@ -203,10 +203,10 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
 
             <button
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
+                "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
                 activeTab === "rejections"
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                  : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setActiveTab("rejections")}
               type="button"
@@ -217,10 +217,10 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
 
             <button
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
+                "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
                 activeTab === "shortcuts"
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                  : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => setActiveTab("shortcuts")}
               type="button"
@@ -267,7 +267,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                       >
                         {tier.label} {tier.isActive && "(Active)"}
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-xs text-muted-foreground">
                         {tier.offeredCount}/{tier.biddableCount}
                       </span>
                     </div>
@@ -277,7 +277,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                         className={cn(
                           "h-full rounded-full",
                           tier.complete
-                            ? "bg-emerald-500"
+                            ? "bg-success"
                             : tier.isActive
                               ? "bg-neon"
                               : "bg-muted-foreground",
@@ -288,7 +288,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                       />
                     </div>
 
-                    <div className="flex justify-between text-[10px] text-muted-foreground">
+                    <div className="flex justify-between text-xs text-muted-foreground">
                       <span>Starting: {tier.startingPrice} cr</span>
                       <span>{tier.complete ? "Complete" : "In Progress"}</span>
                     </div>
@@ -403,10 +403,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                     onValueChange={(val) => onSaleIdToReverseChange(val ?? "")}
                     value={saleIdToReverse}
                   >
-                    <SelectTrigger
-                      className="h-9 w-full text-xs"
-                      id="tools-reverse-sale"
-                    >
+                    <SelectTrigger className="w-full" id="tools-reverse-sale">
                       <SelectValue placeholder="Choose a completed Sale">
                         {(val: string | null) => {
                           const sale = openSales.find((s) => s.saleId === val);
@@ -478,7 +475,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                     value={directSalePlayerId}
                   >
                     <SelectTrigger
-                      className="h-9 w-full text-xs"
+                      className="w-full"
                       id="tools-direct-sale-player"
                     >
                       <SelectValue placeholder="Choose a Player" />
@@ -508,7 +505,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                     value={directSaleTeamId}
                   >
                     <SelectTrigger
-                      className="h-9 w-full text-xs"
+                      className="w-full"
                       id="tools-direct-sale-team"
                     >
                       <SelectValue placeholder="Choose a Team" />
@@ -531,7 +528,6 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                     Credits
                   </FieldLabel>
                   <Input
-                    className="h-9 text-xs"
                     id="tools-direct-sale-amount"
                     min={1}
                     onChange={(e) =>
@@ -604,7 +600,7 @@ export const LiveOrganizerTools = memo(function LiveOrganizerTools({
                   <span className="text-muted-foreground">
                     {shortcut.description}
                   </span>
-                  <kbd className="rounded border bg-background px-2 py-0.5 font-mono text-[11px] font-bold shadow-xs">
+                  <kbd className="rounded border bg-background px-2 py-0.5 font-mono text-xs font-bold shadow-xs">
                     {shortcut.key.toUpperCase()}
                   </kbd>
                 </div>

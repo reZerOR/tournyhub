@@ -17,14 +17,14 @@ function LiveBadge({ className, label = "Live" }: LiveBadgeProps) {
     <span
       data-slot="live-badge"
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-neon/50 bg-neon/15 px-2.5 py-0.5 font-display text-[0.7rem] font-semibold tracking-[0.18em] text-neon uppercase",
+        "inline-flex h-[18px] items-center gap-1 rounded-[4px] bg-warning px-1.5 text-xs font-medium text-warning-foreground",
         className,
       )}
     >
       <Radio
         data-icon="inline-start"
         aria-hidden
-        className="arena-pulse size-3 rounded-full text-neon"
+        className="arena-pulse size-3"
       />
       {label}
     </span>

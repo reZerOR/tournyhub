@@ -12,13 +12,13 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { cn } from "cn";
 
 /*
-  TournyHub uses one permanent dark theme. Toast surfaces use the same arena
-  palette as AuctionPanel so feedback matches the rest of the interface.
+  Toasts use the ink surface, the inverse of the putty console, so feedback
+  stands off whatever module it lands on.
 */
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      theme="light"
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -29,17 +29,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--normal-bg": "var(--foreground)",
+          "--normal-text": "var(--background)",
+          "--normal-border": "transparent",
+          "--border-radius": "12px",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
           toast: cn(
-            "arena-panel border",
-            "group-[.toaster]:bg-popover group-[.toaster]:text-popover-foreground",
+            "group-[.toaster]:bg-foreground group-[.toaster]:text-background",
           ),
         },
       }}

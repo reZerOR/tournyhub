@@ -466,7 +466,7 @@ export function PlayersEditor({
         label="Players"
         stat={
           <>
-            <span className="text-muted-foreground/70">
+            <span className="text-muted-foreground">
               {entries.length} of{" "}
               {PLAYER_ENTRY_LIMITS.maxEntriesPerAuction.toLocaleString()}
             </span>

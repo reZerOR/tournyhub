@@ -14,12 +14,12 @@ import { cn } from "cn";
       active station with a single pennant per viewport
 */
 const arenaBannerVariants = cva(
-  "arena-banner inline-flex items-center gap-3 font-display font-semibold text-foreground uppercase",
+  "arena-banner inline-flex items-center gap-3 font-display font-semibold text-foreground",
   {
     variants: {
       size: {
-        default: "px-6 py-3 text-base tracking-[0.32em]",
-        sm: "px-4 py-1.5 text-sm tracking-[0.22em] [--banner-slant:10px]",
+        default: "px-6 py-3 text-base",
+        sm: "px-4 py-1.5 text-sm [--banner-slant:10px]",
       },
     },
     defaultVariants: {

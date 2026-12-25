@@ -71,7 +71,7 @@ export function GateBar({
     <div className="flex flex-wrap items-center gap-2">
       {ready ? (
         <span
-          className="hidden items-center gap-1.5 rounded-md border border-roster/30 bg-roster/10 px-2.5 py-1 text-xs font-medium text-roster sm:inline-flex"
+          className="hidden items-center gap-1.5 rounded-[6px] bg-white/55 px-2 py-1 text-xs font-medium text-roster sm:inline-flex"
           id={readoutId}
         >
           <CircleCheck aria-hidden className="size-3.5" />
@@ -79,7 +79,7 @@ export function GateBar({
         </span>
       ) : (
         <Link
-          className="inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning transition-colors hover:bg-warning/20"
+          className="inline-flex items-center gap-1.5 rounded-[6px] bg-white/55 px-2 py-1 text-xs font-medium text-warning transition-colors hover:bg-white"
           href={`/app/auctions/${auctionId}/setup/readiness`}
           id={readoutId}
           title="View readiness checklist"
@@ -94,12 +94,7 @@ export function GateBar({
 
       <Button
         aria-describedby={readoutId}
-        className={cn(
-          "gap-1.5 shadow-xs font-semibold",
-          ready
-            ? "border-neon/40"
-            : "border-border/80 text-muted-foreground hover:text-foreground",
-        )}
+        className="font-semibold"
         disabled={pending}
         onClick={start}
         size="sm"

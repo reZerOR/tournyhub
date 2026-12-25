@@ -48,12 +48,14 @@ interface LiveStageSpotlightProps {
   closeRemaining: number | null;
   connectionStale: boolean;
   currentBid: null | { amount: number; teamId: string };
-  eligiblePlayers: {
-    displayName: string;
-    id: string;
-    startingPrice: number;
-    tierId: null | string;
-  }[] | null;
+  eligiblePlayers:
+    | {
+        displayName: string;
+        id: string;
+        startingPrice: number;
+        tierId: null | string;
+      }[]
+    | null;
   finalizing: boolean;
   lastSale: LiveSale | null;
   lifecycle: LiveStatus;
@@ -136,74 +138,83 @@ export function LiveStageSpotlight({
   const isTimedCloseActive = closeRemaining !== null && closeRemaining > 0;
   const isAntiSnipe = isTimedCloseActive && closeRemaining <= 5;
 
-  const timerFraction = isTimedCloseActive && timedCloseDuration
-    ? Math.max(0, Math.min(1, closeRemaining / timedCloseDuration))
-    : isClosingWarning
-      ? Math.max(0, Math.min(1, warningRemaining / 3))
-      : 0;
+  const timerFraction =
+    isTimedCloseActive && timedCloseDuration
+      ? Math.max(0, Math.min(1, closeRemaining / timedCloseDuration))
+      : isClosingWarning
+        ? Math.max(0, Math.min(1, warningRemaining / 3))
+        : 0;
 
   return (
     <div className="flex flex-col gap-4">
       {/* Special Tier Resolution Alert (if last player & sole team) */}
-      {showRemainingResolution && remainingTierPlayer && soleEligibleTeam && onResolveRemaining && (
-        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 sm:p-5 shadow-lg flex flex-col gap-3">
-          <div className="flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider">
-            <Sparkles className="size-4" />
-            <span>Sole Eligible Team Resolution</span>
+      {showRemainingResolution &&
+        remainingTierPlayer &&
+        soleEligibleTeam &&
+        onResolveRemaining && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-xs font-bold text-primary">
+              <Sparkles className="size-4" />
+              <span>Sole Eligible Team Resolution</span>
+            </div>
+            <p className="text-sm font-medium text-foreground">
+              <span className="font-bold text-primary">
+                {remainingTierPlayer.displayName}
+              </span>{" "}
+              is the last player in this Tier, and only{" "}
+              <span className="font-bold">
+                {soleEligibleTeam.name ?? "Team"}
+              </span>{" "}
+              can accept them.
+            </p>
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <Button
+                disabled={pending}
+                onClick={() => onResolveRemaining("average")}
+                size="sm"
+                type="button"
+              >
+                Sell at Average Price ({tierAvgPrice.toLocaleString()} cr)
+              </Button>
+              <Button
+                disabled={pending}
+                onClick={() => onResolveRemaining("base")}
+                size="sm"
+                type="button"
+                variant="secondary"
+              >
+                Sell at Base Price ({tierBasePrice.toLocaleString()} cr)
+              </Button>
+            </div>
           </div>
-          <p className="text-sm font-medium text-foreground">
-            <span className="font-bold text-primary">{remainingTierPlayer.displayName}</span> is
-            the last player in this Tier, and only{" "}
-            <span className="font-bold">{soleEligibleTeam.name ?? "Team"}</span> can accept them.
-          </p>
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <Button
-              disabled={pending}
-              onClick={() => onResolveRemaining("average")}
-              size="sm"
-              type="button"
-            >
-              Sell at Average Price ({tierAvgPrice.toLocaleString()} cr)
-            </Button>
-            <Button
-              disabled={pending}
-              onClick={() => onResolveRemaining("base")}
-              size="sm"
-              type="button"
-              variant="secondary"
-            >
-              Sell at Base Price ({tierBasePrice.toLocaleString()} cr)
-            </Button>
-          </div>
-        </div>
-      )}
+        )}
 
       {/* Hero Stage Card */}
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl shadow-2xl p-5 sm:p-6 flex flex-col gap-5">
+      <div className="relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
         {/* Ambient Top Glow */}
         <div
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 size-96 rounded-full blur-3xl opacity-20 transition-all duration-700"
+          className="pointer-events-none absolute -top-24 left-1/2 size-96 -translate-x-1/2 rounded-full opacity-20 blur-3xl transition-all duration-700"
           style={{
             backgroundColor: leadingTeam ? leadingTeamColor : "var(--primary)",
           }}
         />
 
         {/* Top Badges Strip */}
-        <div className="flex items-center justify-between gap-3 relative z-10">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {activePlayer ? (
               <>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-neon/15 border border-neon/40 px-2.5 py-0.5 text-xs font-bold text-neon uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/15 px-2.5 py-0.5 text-xs font-bold text-neon">
                   <Flame className="size-3 text-neon" />
                   Active Lot
                 </span>
                 {activePlayer.tierLabel && (
-                  <span className="rounded-full bg-muted/60 border border-border/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  <span className="rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                     {activePlayer.tierLabel}
                   </span>
                 )}
                 {activePlayer.role && (
-                  <span className="rounded-full bg-muted/40 border border-border/40 px-2 py-0.5 text-xs text-muted-foreground">
+                  <span className="rounded-full border border-border/40 bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground">
                     {activePlayer.role}
                   </span>
                 )}
@@ -217,9 +228,17 @@ export function LiveStageSpotlight({
           </div>
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="capitalize">{closeMode === "timed" ? "Timed Close" : "Manual Close"}</span>
+            <span className="capitalize">
+              {closeMode === "timed" ? "Timed Close" : "Manual Close"}
+            </span>
             <span>·</span>
-            <span className={lifecycle === "paused" ? "text-amber-400 font-semibold" : "text-emerald-400 font-semibold"}>
+            <span
+              className={
+                lifecycle === "paused"
+                  ? "font-semibold text-warning"
+                  : "font-semibold text-success"
+              }
+            >
               {lifecycle === "paused" ? "Paused" : "Live"}
             </span>
           </div>
@@ -227,19 +246,25 @@ export function LiveStageSpotlight({
 
         {/* Centerpiece: Active Player or Between Lots */}
         {activePlayer ? (
-          <div className="flex flex-col gap-5 relative z-10">
+          <div className="relative z-10 flex flex-col gap-5">
             {/* Player Info Row */}
-            <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
-              <div className="flex items-center gap-4 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap">
+              <div className="flex min-w-0 items-center gap-4">
                 <button
                   type="button"
-                  className="flex size-16 sm:size-20 items-center justify-center rounded-2xl font-display text-2xl sm:text-3xl font-extrabold shadow-lg shrink-0 transition-transform cursor-pointer hover:scale-105 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex size-16 shrink-0 cursor-pointer items-center justify-center rounded-2xl font-display text-2xl font-extrabold transition-transform hover:scale-105 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:size-20 sm:text-3xl"
                   onClick={() => setShowDetails(true)}
                   style={{
-                    backgroundColor: leadingTeam ? `${leadingTeamColor}20` : "rgba(var(--primary), 0.15)",
-                    borderColor: leadingTeam ? `${leadingTeamColor}60` : "var(--primary)",
+                    backgroundColor: leadingTeam
+                      ? `${leadingTeamColor}20`
+                      : "rgba(var(--primary), 0.15)",
+                    borderColor: leadingTeam
+                      ? `${leadingTeamColor}60`
+                      : "var(--primary)",
                     borderWidth: "2px",
-                    boxShadow: leadingTeam ? `0 0 25px ${leadingTeamColor}25` : "0 0 20px rgba(var(--primary), 0.2)",
+                    boxShadow: leadingTeam
+                      ? `0 0 25px ${leadingTeamColor}25`
+                      : "0 0 20px rgba(var(--primary), 0.2)",
                     color: leadingTeam ? leadingTeamColor : "var(--primary)",
                   }}
                   title="Click to view player details"
@@ -247,16 +272,19 @@ export function LiveStageSpotlight({
                   {activePlayer.displayName.charAt(0).toUpperCase()}
                 </button>
 
-                <div className="flex flex-col min-w-0">
-                  <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-foreground truncate">
+                <div className="flex min-w-0 flex-col">
+                  <h1 className="truncate font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
                     {activePlayer.displayName}
                   </h1>
-                  <p className="text-xs sm:text-sm text-muted-foreground flex items-center gap-2">
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground sm:text-sm">
                     <span>Selection: {activePlayer.selectionMethod}</span>
                     {activePlayer.startingPrice && (
                       <>
                         <span>·</span>
-                        <span>Starting: {formatCredits(activePlayer.startingPrice)} cr</span>
+                        <span>
+                          Starting: {formatCredits(activePlayer.startingPrice)}{" "}
+                          cr
+                        </span>
                       </>
                     )}
                   </p>
@@ -267,7 +295,7 @@ export function LiveStageSpotlight({
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl border-border/80 bg-muted/30 hover:bg-muted/60 text-xs font-semibold gap-1.5 shrink-0 shadow-2xs"
+                className="shrink-0 gap-1.5 rounded-xl border-border/80 bg-muted/30 text-xs font-semibold shadow-2xs hover:bg-muted/60"
                 onClick={() => setShowDetails(true)}
                 type="button"
               >
@@ -280,18 +308,31 @@ export function LiveStageSpotlight({
             {(isTimedCloseActive || isClosingWarning || finalizing) && (
               <div
                 className={cn(
-                  "rounded-xl border p-3 flex flex-col gap-1.5 transition-colors",
+                  "flex flex-col gap-1.5 rounded-xl border p-3 transition-colors",
                   finalizing
-                    ? "border-emerald-500/50 bg-emerald-500/10"
+                    ? "border-success/50 bg-success/10"
                     : isAntiSnipe || isClosingWarning
-                      ? "border-amber-500/60 bg-amber-500/15 animate-pulse"
+                      ? "animate-pulse border-warning/60 bg-warning/30"
                       : "border-primary/30 bg-primary/5",
                 )}
               >
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <div className="flex items-center gap-2">
-                    <Clock className={cn("size-4", isAntiSnipe || isClosingWarning ? "text-amber-400" : "text-primary")} />
-                    <span className={isAntiSnipe || isClosingWarning ? "text-amber-300" : "text-foreground"}>
+                    <Clock
+                      className={cn(
+                        "size-4",
+                        isAntiSnipe || isClosingWarning
+                          ? "text-warning"
+                          : "text-primary",
+                      )}
+                    />
+                    <span
+                      className={
+                        isAntiSnipe || isClosingWarning
+                          ? "text-warning"
+                          : "text-foreground"
+                      }
+                    >
                       {finalizing
                         ? "Finalizing Winning Sale…"
                         : isClosingWarning
@@ -313,11 +354,13 @@ export function LiveStageSpotlight({
 
                 {/* Progress bar */}
                 {!finalizing && (
-                  <div className="h-1.5 w-full rounded-full bg-muted/40 overflow-hidden">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/40">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-200",
-                        isAntiSnipe || isClosingWarning ? "bg-amber-400" : "bg-primary",
+                        isAntiSnipe || isClosingWarning
+                          ? "bg-warning"
+                          : "bg-primary",
                       )}
                       style={{ width: `${timerFraction * 100}%` }}
                     />
@@ -327,61 +370,75 @@ export function LiveStageSpotlight({
             )}
 
             {/* Price Board: 3 Elevated Columns */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 text-center">
+            <div className="grid grid-cols-3 gap-2.5 text-center sm:gap-4">
               {/* Starting Price */}
               <div className="flex flex-col gap-1 rounded-xl border border-border/50 bg-muted/20 p-3">
-                <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground sm:text-xs">
                   Starting
                 </span>
-                <span className="font-mono text-base sm:text-xl font-bold text-muted-foreground tabular-nums">
+                <span className="font-mono text-base font-bold text-muted-foreground tabular-nums sm:text-xl">
                   {formatCredits(activePlayer.startingPrice)}
                 </span>
-                <span className="text-[10px] text-muted-foreground/70">Credits</span>
+                <span className="text-xs text-muted-foreground">Credits</span>
               </div>
 
               {/* Current Leading Bid (Hero) */}
               <div
-                className="flex flex-col gap-1 rounded-xl border p-3 sm:p-3.5 transition-all shadow-md relative"
+                className="relative flex flex-col gap-1 rounded-xl border p-3 transition-all sm:p-3.5"
                 style={{
-                  backgroundColor: leadingTeam ? `${leadingTeamColor}15` : "rgba(var(--primary), 0.08)",
-                  borderColor: leadingTeam ? `${leadingTeamColor}60` : "var(--border)",
-                  boxShadow: leadingTeam ? `0 0 25px ${leadingTeamColor}20` : "none",
+                  backgroundColor: leadingTeam
+                    ? `${leadingTeamColor}15`
+                    : "rgba(var(--primary), 0.08)",
+                  borderColor: leadingTeam
+                    ? `${leadingTeamColor}60`
+                    : "var(--border)",
+                  boxShadow: leadingTeam
+                    ? `0 0 25px ${leadingTeamColor}20`
+                    : "none",
                 }}
               >
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center justify-center gap-1">
-                  <Crown className="size-3 text-emerald-400" />
+                <span className="flex items-center justify-center gap-1 text-xs font-bold text-success sm:text-xs">
+                  <Crown className="size-3 text-success" />
                   Highest Bid
                 </span>
-                <span className="font-mono text-2xl sm:text-3xl lg:text-4xl font-extrabold text-foreground tabular-nums tracking-tight">
-                  {formatCredits(currentBid?.amount ?? activePlayer.startingPrice)}
+                <span className="font-mono text-2xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl lg:text-4xl">
+                  {formatCredits(
+                    currentBid?.amount ?? activePlayer.startingPrice,
+                  )}
                 </span>
-                <span className="text-[10px] text-muted-foreground font-medium">Credits</span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  Credits
+                </span>
               </div>
 
               {/* Next Bid */}
               <div className="flex flex-col gap-1 rounded-xl border border-border/50 bg-muted/20 p-3">
-                <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground sm:text-xs">
                   Next Bid
                 </span>
-                <span className="font-mono text-base sm:text-xl font-bold text-foreground tabular-nums">
+                <span className="font-mono text-base font-bold text-foreground tabular-nums sm:text-xl">
                   {formatCredits(nextBid)}
                 </span>
-                <span className="text-[10px] text-muted-foreground/70">Credits</span>
+                <span className="text-xs text-muted-foreground">Credits</span>
               </div>
             </div>
 
             {/* Leading Team Banner */}
             <div
-              className="flex items-center justify-between gap-3 rounded-xl border p-3.5 transition-all shadow-sm"
+              className="flex items-center justify-between gap-3 rounded-xl border p-3.5 transition-all"
               style={{
-                backgroundColor: leadingTeam ? `${leadingTeamColor}15` : "rgba(255,255,255,0.02)",
-                borderColor: leadingTeam ? `${leadingTeamColor}50` : "var(--border)",
+                backgroundColor: leadingTeam
+                  ? `${leadingTeamColor}15`
+                  : "rgba(255,255,255,0.02)",
+                borderColor: leadingTeam
+                  ? `${leadingTeamColor}50`
+                  : "var(--border)",
               }}
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex min-w-0 items-center gap-3">
                 {leadingTeam ? (
                   <div
-                    className="flex size-10 items-center justify-center rounded-xl font-display text-sm font-bold shrink-0"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold"
                     style={{
                       backgroundColor: `${leadingTeamColor}30`,
                       borderColor: `${leadingTeamColor}70`,
@@ -392,24 +449,24 @@ export function LiveStageSpotlight({
                     {(leadingTeam.name ?? "T").charAt(0).toUpperCase()}
                   </div>
                 ) : (
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground shrink-0">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                     <Gavel className="size-5" />
                   </div>
                 )}
 
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex min-w-0 flex-col">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     {leadingTeam ? "Current Leader" : "Opening Bid"}
                   </span>
-                  <span className="font-bold text-sm sm:text-base text-foreground truncate">
+                  <span className="truncate text-sm font-bold text-foreground sm:text-base">
                     {leadingTeam?.name ?? "No bids placed yet"}
                   </span>
                 </div>
               </div>
 
               {leadingTeam && (
-                <div className="flex items-center gap-1 text-xs font-bold text-emerald-400 shrink-0">
-                  <Trophy className="size-4 text-emerald-400" />
+                <div className="flex shrink-0 items-center gap-1 text-xs font-bold text-success">
+                  <Trophy className="size-4 text-success" />
                   <span className="hidden sm:inline">Holding Lead</span>
                 </div>
               )}
@@ -417,17 +474,20 @@ export function LiveStageSpotlight({
 
             {/* Representative Action: One-Click Bid Console */}
             {role === "representative" && (
-              <div className="flex flex-col gap-2.5 rounded-xl bg-card border border-border/80 p-4 shadow-sm">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-muted-foreground">Your Team Budget</span>
+              <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">
+                    Your Team Budget
+                  </span>
                   <span className="font-mono font-bold text-foreground">
-                    {formatCredits(you.remainingBudget)} cr remaining · Roster {you.rosterCount}/{you.maxRoster}
+                    {formatCredits(you.remainingBudget)} cr remaining · Roster{" "}
+                    {you.rosterCount}/{you.maxRoster}
                   </span>
                 </div>
 
                 {canBid ? (
                   <Button
-                    className="h-14 text-base sm:text-lg font-bold shadow-xl transition-all duration-200 active:scale-[0.98]"
+                    className="h-14 text-base font-bold transition-all duration-200 active:scale-[0.98] sm:text-lg"
                     disabled={pending}
                     onClick={onPlaceBid}
                     size="lg"
@@ -436,30 +496,32 @@ export function LiveStageSpotlight({
                     {pending ? (
                       <Spinner className="mr-2" />
                     ) : (
-                      <Gavel className="size-5 mr-2" />
+                      <Gavel className="mr-2 size-5" />
                     )}
                     Place Bid: {formatCredits(nextBid)} Credits
                   </Button>
                 ) : (
-                  <div className="rounded-lg bg-muted/40 border border-border/50 p-3 text-center text-xs sm:text-sm text-muted-foreground flex items-center justify-center gap-2">
+                  <div className="flex items-center justify-center gap-2 rounded-lg border border-border/50 bg-muted/40 p-3 text-center text-xs text-muted-foreground sm:text-sm">
                     {you.isLeader ? (
                       <>
-                        <CheckCircle2 className="size-4 text-emerald-400" />
-                        <span className="font-semibold text-emerald-400">Your Team leads this Player!</span>
+                        <CheckCircle2 className="size-4 text-success" />
+                        <span className="font-semibold text-success">
+                          Your Team leads this Player!
+                        </span>
                       </>
                     ) : connectionStale ? (
                       <>
-                        <AlertCircle className="size-4 text-amber-400" />
+                        <AlertCircle className="size-4 text-warning" />
                         <span>Reconnecting before bidding is available…</span>
                       </>
                     ) : lifecycle === "paused" ? (
                       <>
-                        <Pause className="size-4 text-amber-400" />
+                        <Pause className="size-4 text-warning" />
                         <span>Auction is paused</span>
                       </>
                     ) : finalizing ? (
                       <>
-                        <Spinner className="size-4 text-emerald-400" />
+                        <Spinner className="size-4 text-success" />
                         <span>Finalizing this Player…</span>
                       </>
                     ) : (
@@ -469,8 +531,14 @@ export function LiveStageSpotlight({
                 )}
 
                 {canBid && nextBid !== null && (
-                  <span className="text-[11px] text-muted-foreground text-center">
-                    Budget after bid: <span className="font-mono font-semibold text-foreground">{formatCredits(Math.max(0, you.remainingBudget - nextBid))} cr</span>
+                  <span className="text-center text-xs text-muted-foreground">
+                    Budget after bid:{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {formatCredits(
+                        Math.max(0, you.remainingBudget - nextBid),
+                      )}{" "}
+                      cr
+                    </span>
                   </span>
                 )}
               </div>
@@ -478,14 +546,15 @@ export function LiveStageSpotlight({
 
             {/* Organizer Active Lot Controls */}
             {role === "organizer" && (
-              <div className="flex flex-col gap-3 rounded-xl bg-card border border-border/80 p-4">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-4">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Organizer Lot Controls
                 </span>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  {closeMode === "manual" && lifecycle === "live" && (
-                    !activePlayer.warningDeadline ? (
+                  {closeMode === "manual" &&
+                    lifecycle === "live" &&
+                    (!activePlayer.warningDeadline ? (
                       <Button
                         disabled={pending}
                         onClick={onStartClose}
@@ -514,8 +583,7 @@ export function LiveStageSpotlight({
                           Finalize Now
                         </Button>
                       </>
-                    )
-                  )}
+                    ))}
 
                   <Button
                     disabled={pending}
@@ -526,20 +594,23 @@ export function LiveStageSpotlight({
                   >
                     {lifecycle === "live" ? (
                       <>
-                        <Pause className="size-3.5 mr-1" /> Pause Auction
+                        <Pause className="mr-1 size-3.5" /> Pause Auction
                       </>
                     ) : (
                       <>
-                        <Play className="size-3.5 mr-1" /> Resume Auction
+                        <Play className="mr-1 size-3.5" /> Resume Auction
                       </>
                     )}
                   </Button>
                 </div>
 
                 {/* Return Player Row */}
-                <div className="flex flex-wrap items-end gap-2 pt-2 border-t border-border/40">
-                  <Field className="flex-1 min-w-40">
-                    <FieldLabel htmlFor="stage-return-reason" className="text-xs">
+                <div className="flex flex-wrap items-end gap-2 border-t border-border/40 pt-2">
+                  <Field className="min-w-40 flex-1">
+                    <FieldLabel
+                      htmlFor="stage-return-reason"
+                      className="text-xs"
+                    >
                       Return Reason
                     </FieldLabel>
                     <Input
@@ -557,7 +628,7 @@ export function LiveStageSpotlight({
                     type="button"
                     variant="secondary"
                   >
-                    <RotateCcw className="size-3.5 mr-1" /> Return Player
+                    <RotateCcw className="mr-1 size-3.5" /> Return Player
                   </Button>
                 </div>
               </div>
@@ -565,20 +636,27 @@ export function LiveStageSpotlight({
           </div>
         ) : (
           /* Between Lots State */
-          <div className="flex flex-col items-center justify-center py-8 sm:py-12 text-center gap-4 relative z-10">
-            <div className="flex size-20 items-center justify-center rounded-2xl bg-muted/30 border border-border/50 text-muted-foreground shadow-inner">
-              <Gavel className="size-10 text-muted-foreground/60" />
+          <div className="relative z-10 flex flex-col items-center justify-center gap-4 py-8 text-center sm:py-12">
+            <div className="flex size-20 items-center justify-center rounded-2xl border border-border/50 bg-muted/30 text-muted-foreground shadow-inner">
+              <Gavel className="size-10 text-muted-foreground" />
             </div>
 
-            <div className="flex flex-col gap-1 max-w-md">
+            <div className="flex max-w-md flex-col gap-1">
               <h2 className="font-display text-2xl font-bold text-foreground">
                 Awaiting Next Lot
               </h2>
-              <p className="text-xs sm:text-sm text-muted-foreground">
+              <p className="text-xs text-muted-foreground sm:text-sm">
                 {lastSale ? (
                   <>
-                    Last lot: <span className="font-semibold text-foreground">{lastSale.playerDisplayName}</span> was
-                    won for <span className="font-semibold font-mono text-foreground">{lastSale.amount} cr</span>.
+                    Last lot:{" "}
+                    <span className="font-semibold text-foreground">
+                      {lastSale.playerDisplayName}
+                    </span>{" "}
+                    was won for{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {lastSale.amount} cr
+                    </span>
+                    .
                   </>
                 ) : (
                   "Ready to offer the next player for team bidding."
@@ -588,13 +666,13 @@ export function LiveStageSpotlight({
 
             {/* Organizer Quick Launcher between lots */}
             {role === "organizer" && (
-              <div className="w-full max-w-lg flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 text-left shadow-sm mt-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mt-2 flex w-full max-w-lg flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 text-left">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Select Next Player
                 </span>
 
                 <div className="flex flex-wrap items-end gap-2.5">
-                  <Field className="flex-1 min-w-48">
+                  <Field className="min-w-48 flex-1">
                     <Select
                       items={(eligiblePlayers ?? []).map((p) => ({
                         label: p.displayName,
@@ -603,11 +681,13 @@ export function LiveStageSpotlight({
                       onValueChange={(val) => onSelectPlayerIdChange(val ?? "")}
                       value={selectedPlayerId}
                     >
-                      <SelectTrigger className="w-full h-9 text-xs">
+                      <SelectTrigger className="h-9 w-full text-xs">
                         <SelectValue placeholder="Choose an eligible player">
                           {(val: string | null) =>
                             val
-                              ? ((eligiblePlayers ?? []).find((p) => p.id === val)?.displayName ?? val)
+                              ? ((eligiblePlayers ?? []).find(
+                                  (p) => p.id === val,
+                                )?.displayName ?? val)
                               : undefined
                           }
                         </SelectValue>
@@ -640,7 +720,7 @@ export function LiveStageSpotlight({
                     type="button"
                     variant="secondary"
                   >
-                    <Shuffle className="size-3.5 mr-1" /> Random Next
+                    <Shuffle className="mr-1 size-3.5" /> Random Next
                   </Button>
                 </div>
               </div>

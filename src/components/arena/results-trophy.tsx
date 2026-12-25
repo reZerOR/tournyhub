@@ -43,9 +43,7 @@ function ResultsTrophy({
         className,
       )}
     >
-      <p className="font-display text-xs tracking-[0.32em] text-neon uppercase">
-        Auction complete
-      </p>
+      <p className="font-display text-xs text-neon">Auction complete</p>
       <h2 className="mt-2 font-display text-3xl font-semibold">
         {auctionName}
       </h2>
@@ -58,10 +56,8 @@ function ResultsTrophy({
         />
       </div>
 
-      <p className="font-display text-lg tracking-[0.18em] text-muted-foreground uppercase">
-        Champion
-      </p>
-      <p className="arena-text-glow mt-1 font-display text-2xl font-semibold text-neon">
+      <p className="font-display text-lg text-muted-foreground">Champion</p>
+      <p className="mt-1 font-display text-2xl font-semibold text-neon">
         {winnerTeam}
       </p>
 
@@ -73,9 +69,7 @@ function ResultsTrophy({
       ) : null}
 
       <AuctionPanel tone="trophy" size="lg" className="mt-8 text-left">
-        <h3 className="font-display text-sm font-semibold tracking-[0.18em] uppercase">
-          Final standings
-        </h3>
+        <h3 className="font-display text-sm font-semibold">Final standings</h3>
         <ul className="flex flex-col gap-2">
           {results.map((row) => (
             <li
@@ -109,9 +103,7 @@ function ResultsTrophy({
                 </div>
               </div>
               <div className="flex flex-col items-end">
-                <span className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
-                  Spent
-                </span>
+                <span className="text-xs text-muted-foreground">Spent</span>
                 <CreditDisplay amount={row.spent} size="default" />
                 <span className="text-xs text-muted-foreground">
                   {row.remaining.toLocaleString()} cr left

@@ -93,7 +93,7 @@ export function TeamActions({
             value={rosterText}
             onFocus={(event) => event.currentTarget.select()}
             rows={6}
-            className="w-full rounded-md border border-input bg-background p-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+            className="w-full rounded-[7px] border border-input bg-well p-3 text-sm shadow-well focus-visible:outline-2 focus-visible:outline-ring"
           />
         </div>
       )}

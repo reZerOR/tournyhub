@@ -419,7 +419,7 @@ export const LivePlayersPanel = memo(function LivePlayersPanel({
             >
               <Badge variant="outline">{counts.total} total</Badge>
               <Badge variant="success">{counts.sold} sold / assigned</Badge>
-              <Badge variant="neon">{counts.remaining} remaining</Badge>
+              <Badge variant="secondary">{counts.remaining} remaining</Badge>
               <Badge variant="roster">
                 {counts.preassigned}{" "}
                 {counts.preassigned === 1

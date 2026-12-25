@@ -241,7 +241,7 @@ export function TeamsEditor({
         label="Teams"
         stat={
           <>
-            <span className="text-muted-foreground/70">
+            <span className="text-muted-foreground">
               {teams.length} of {TEAM_LIMITS.maxTeams}
               {unnamedCount > 0 ? ` · ${unnamedCount} unnamed` : ""}
             </span>

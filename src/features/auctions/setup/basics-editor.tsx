@@ -82,7 +82,7 @@ export function BasicsEditor({ auction }: { auction: SerializedAuction }) {
       label="Basics"
       stat={
         <>
-          <span className="text-muted-foreground/70">autosaves</span>
+          <span className="text-muted-foreground">autosaves</span>
           <SaveReadout message={errorMessage} state={saveState} />
         </>
       }

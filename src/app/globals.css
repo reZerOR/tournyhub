@@ -4,22 +4,22 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Public landing page. The app's arena tokens remain unchanged. */
+/* Public landing page. Same console, set larger: it reads the app's tokens. */
 .landing-page {
-  --landing-canvas: oklch(0.13 0.018 260);
-  --landing-panel: oklch(0.17 0.022 260);
-  --landing-ink: oklch(0.97 0.005 260);
-  --landing-muted: oklch(0.74 0.015 260);
-  --landing-blue: oklch(0.53 0.23 263);
-  --landing-highlight: oklch(0.73 0.16 254);
-  --landing-line: oklch(0.97 0.005 260 / 13%);
+  --landing-canvas: var(--background);
+  --landing-panel: var(--card);
+  --landing-ink: var(--foreground);
+  --landing-muted: var(--muted-foreground);
+  --landing-blue: var(--primary);
+  --landing-highlight: var(--primary-ink);
+  --landing-line: var(--border);
   background: var(--landing-canvas);
   color: var(--landing-ink);
   overflow: clip;
 }
 .landing-page ::selection {
-  background: var(--landing-blue);
-  color: var(--landing-ink);
+  background: var(--warning);
+  color: var(--foreground);
 }
 .landing-page :focus-visible {
   outline: 2px solid var(--landing-highlight);
@@ -33,7 +33,7 @@
   margin-inline: auto;
 }
 .landing-display {
-  font-family: var(--font-landing-display), var(--font-geist-sans), sans-serif;
+  font-family: var(--font-landing-display), var(--font-onest), sans-serif;
   font-weight: 700;
   line-height: 0.99;
   letter-spacing: -0.015em;
@@ -63,7 +63,7 @@
   border-bottom: 1px solid var(--landing-line);
 }
 .landing-nav-inner {
-  min-height: 78px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -111,46 +111,58 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 24px;
-  min-height: 54px;
-  padding: 0 24px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--landing-blue);
-  color: var(--landing-ink);
-  font-size: 14px;
+  gap: 14px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow:
+    0 0 0 1px var(--primary-edge),
+    0 2px 0 1px var(--primary-edge),
+    0 4px 5px oklch(0 0 0 / 20%);
   transition:
-    background 180ms,
-    transform 180ms;
+    transform 140ms var(--curve-key),
+    box-shadow 140ms var(--curve-key),
+    background-color 120ms ease;
 }
 .landing-button:hover {
-  background: color-mix(in oklab, var(--landing-blue) 87%, var(--landing-ink));
-  transform: translateY(-2px);
+  background: color-mix(in oklab, var(--primary), black 7%);
 }
 .landing-button:active {
-  transform: translateY(1px);
+  transform: translateY(2px);
+  box-shadow: 0 0 0 1px var(--primary-edge);
+  transition-duration: 40ms;
 }
 .landing-button svg {
   width: 19px;
   height: 19px;
 }
 .landing-button-small {
-  min-height: 42px;
-  padding-inline: 17px;
-  font-size: 12px;
-  gap: 13px;
+  min-height: 32px;
+  padding-inline: 13px;
+  border-radius: 7px;
+  font-size: 13px;
+  gap: 8px;
 }
 .landing-mobile-menu {
   display: none;
 }
+/* The hero photo is a floodlit night, so its text is light on a dark ground. */
 .landing-hero {
+  --landing-canvas: #1d1c1a;
+  --landing-ink: #faf9f6;
+  --landing-muted: #d0ccc4;
+  --landing-highlight: var(--warning);
+  color: var(--landing-ink);
   position: relative;
   isolation: isolate;
   display: flex;
   align-items: center;
-  min-height: min(730px, calc(100svh - 78px));
+  min-height: min(730px, calc(100svh - 60px));
 }
 .landing-hero-image {
   object-fit: cover;
@@ -284,7 +296,8 @@
   justify-content: space-between;
   gap: 16px;
   padding: 44px 28px 26px;
-  background: linear-gradient(transparent, oklch(0.1 0.02 260 / 90%));
+  background: linear-gradient(transparent, oklch(0 0 0 / 80%));
+  color: white;
   font-size: 16px;
   font-weight: 500;
 }
@@ -326,7 +339,7 @@
 }
 .landing-step-number {
   color: var(--landing-highlight);
-  font-family: var(--font-geist-mono), monospace;
+  font-family: var(--font-onest), sans-serif;
   font-size: 11px;
 }
 .landing-step h3 {
@@ -411,8 +424,9 @@
   align-items: center;
   gap: 56px;
   padding: 58px 64px;
-  border-radius: 12px;
-  background: var(--landing-blue);
+  border-radius: 14px;
+  background: var(--primary-ink);
+  color: white;
 }
 .landing-start h2 {
   font-size: clamp(58px, 6vw, 86px);
@@ -429,10 +443,18 @@
   max-width: 330px;
 }
 .landing-button-dark {
-  background: var(--landing-canvas);
+  background: var(--key);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px oklch(0 0 0 / 20%),
+    0 2px 0 1px var(--key-edge),
+    0 4px 5px oklch(0 0 0 / 20%);
 }
 .landing-button-dark:hover {
-  background: var(--landing-panel);
+  background: white;
+}
+.landing-button-dark:active {
+  box-shadow: 0 0 0 1px oklch(0 0 0 / 30%);
 }
 .landing-start-note {
   display: flex;
@@ -821,10 +843,28 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-display);
-  --font-display: var(--font-display);
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  /* One face throughout; add tabular-nums where digits must line up. */
+  --font-mono: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+
+  /* Compact interface text. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.45;
+
+  /*
+    Accent fills are too light to read as text on putty, so each accent has a
+    darker ink that only text and icons use.
+  */
+  --text-color-primary: var(--primary-ink);
+  --text-color-neon: var(--primary-ink);
+  --text-color-bid: var(--primary-ink);
+  --text-color-warning: var(--warning-ink);
+
+  --color-key: var(--key);
+  --color-key-soft: var(--key-soft);
+  --color-well: var(--well);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -877,84 +917,93 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* Glow shadows used by arena surfaces */
-  --shadow-arena-glow:
-    0 0 0 1px color-mix(in oklab, var(--neon) 35%, transparent),
-    0 8px 32px -8px color-mix(in oklab, var(--neon) 45%, transparent),
-    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent);
-  --shadow-arena-panel:
-    0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent),
-    0 24px 64px -24px color-mix(in oklab, var(--background) 90%, transparent),
-    inset 0 1px 0 0 color-mix(in oklab, var(--foreground) 5%, transparent);
-  --shadow-arena-trophy:
-    0 0 64px -8px color-mix(in oklab, var(--neon) 80%, transparent),
-    0 0 0 1px color-mix(in oklab, var(--neon) 50%, transparent);
+  --shadow-module: var(--elevation-module);
+  --shadow-pop: var(--elevation-pop);
+  --shadow-well: var(--elevation-well);
+  --ease-key: var(--curve-key);
 }
 
 /*
-  TournyHub — Permanent Arena Theme
+  TournyHub: Keycap
 
-  The interface is the field of play. Every surface treats deep navy as the
-  playing surface, electric cyan as the stage lights, and translucent panels
-  as part of the same visual world as the public sign-in experience.
+  The interface is a physical console. Putty is the housing, raised modules
+  hold the work, and every action is a key with an edge that sinks when it is
+  pressed. Tomato is the one action colour and yellow marks what is live.
 */
 
 :root {
-  color-scheme: dark;
-  --background: oklch(0.13 0.025 260);
-  --foreground: oklch(0.96 0.01 240);
-  --card: oklch(0.18 0.03 260);
-  --card-foreground: oklch(0.96 0.01 240);
-  --popover: oklch(0.2 0.03 260);
-  --popover-foreground: oklch(0.96 0.01 240);
+  color-scheme: light;
+  --background: #d9d7d2;
+  --foreground: #232220;
+  --card: #e8e6e1;
+  --card-foreground: #232220;
+  --popover: #f5f3ef;
+  --popover-foreground: #232220;
 
-  --primary: oklch(0.78 0.13 235);
-  --primary-foreground: oklch(0.08 0.02 260);
+  --primary: #d63a17;
+  --primary-foreground: #ffffff;
+  --primary-ink: #a02a0c;
+  --primary-edge: #8c2008;
 
-  --secondary: oklch(0.24 0.03 260);
-  --secondary-foreground: oklch(0.96 0.01 240);
-  --muted: oklch(0.22 0.025 260);
-  --muted-foreground: oklch(0.7 0.02 240);
-  --accent: oklch(0.26 0.05 245);
-  --accent-foreground: oklch(0.96 0.01 240);
+  --secondary: #c9c5bd;
+  --secondary-foreground: #232220;
+  --muted: #cfccc6;
+  --muted-foreground: #53504a;
+  --accent: #dcd9d2;
+  --accent-foreground: #232220;
 
-  --destructive: oklch(0.8 0.11 22);
-  --destructive-foreground: oklch(0.08 0.02 22);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 35%);
-  --ring: oklch(0.84 0.09 235);
+  --destructive: #a81f09;
+  --destructive-foreground: #ffffff;
+  --border: oklch(0 0 0 / 14%);
+  --input: #76726a;
+  --ring: #232220;
 
-  --chart-1: oklch(0.72 0.2 235);
-  --chart-2: oklch(0.74 0.18 195);
-  --chart-3: oklch(0.7 0.22 295);
-  --chart-4: oklch(0.78 0.18 165);
-  --chart-5: oklch(0.74 0.2 35);
+  /* Keys and wells. */
+  --key: #faf9f6;
+  --key-soft: #cbc8c1;
+  --key-edge: #a8a49b;
+  --well: #f3f1ec;
 
-  --sidebar: oklch(0.16 0.025 260);
-  --sidebar-foreground: oklch(0.96 0.01 240);
-  --sidebar-primary: oklch(0.78 0.13 235);
-  --sidebar-primary-foreground: oklch(0.08 0.02 260);
-  --sidebar-accent: oklch(0.24 0.03 260);
-  --sidebar-accent-foreground: oklch(0.96 0.01 240);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.84 0.09 235);
+  --chart-1: #d63a17;
+  --chart-2: #0f6b5c;
+  --chart-3: #2f62d9;
+  --chart-4: #7b2f8f;
+  --chart-5: #ffcb2e;
 
-  --arena: oklch(0.11 0.025 260);
-  --arena-foreground: oklch(0.96 0.01 240);
-  --neon: oklch(0.84 0.09 235);
-  --neon-foreground: oklch(0.08 0.02 260);
-  --bid: oklch(0.78 0.12 295);
-  --bid-foreground: oklch(0.08 0.02 295);
-  --roster: oklch(0.78 0.14 175);
-  --roster-foreground: oklch(0.16 0.04 175);
-  --warning: oklch(0.82 0.15 75);
-  --warning-foreground: oklch(0.12 0.025 60);
-  --success: oklch(0.78 0.18 150);
-  --success-foreground: oklch(0.18 0.04 150);
-  --spotlight: oklch(0.05 0.02 260);
-  --spotlight-foreground: oklch(0.98 0.01 240);
+  --sidebar: #d1cec8;
+  --sidebar-foreground: #232220;
+  --sidebar-primary: #d63a17;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #faf9f6;
+  --sidebar-accent-foreground: #232220;
+  --sidebar-border: oklch(0 0 0 / 12%);
+  --sidebar-ring: #232220;
 
-  --radius: 0.625rem;
+  --arena: #e8e6e1;
+  --arena-foreground: #232220;
+  --neon: #d63a17;
+  --neon-foreground: #ffffff;
+  --bid: #d63a17;
+  --bid-foreground: #ffffff;
+  --roster: #0f6355;
+  --roster-foreground: #ffffff;
+  --warning: #ffcb2e;
+  --warning-ink: #6b4200;
+  --warning-foreground: #232220;
+  --success: #1c5c36;
+  --success-foreground: #ffffff;
+  --spotlight: #e8e6e1;
+  --spotlight-foreground: #232220;
+
+  --radius: 0.5rem;
+
+  /* A module is a raised block of the console; a pop floats above it. */
+  --elevation-module:
+    inset 0 1px 0 oklch(1 0 0 / 70%), 0 0 0 1px oklch(0 0 0 / 10%),
+    0 6px 16px oklch(0 0 0 / 10%);
+  --elevation-pop: 0 0 0 1px oklch(0 0 0 / 12%), 0 10px 28px oklch(0 0 0 / 18%);
+  --elevation-well: inset 0 1px 3px oklch(0 0 0 / 18%);
+  --curve-key: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
@@ -994,127 +1043,96 @@
   }
 }
 
+/*
+  A key. Its face comes from a bg-* class and its edge from --edge, so every
+  Button variant shares one press: down 2px in 40ms, back up in 140ms.
+*/
+@utility key {
+  --edge: var(--key-edge);
+  box-shadow:
+    0 0 0 1px oklch(0 0 0 / 14%),
+    0 2px 0 1px var(--edge),
+    0 4px 5px oklch(0 0 0 / 12%);
+  transition:
+    transform 140ms var(--curve-key),
+    box-shadow 140ms var(--curve-key),
+    background-color 120ms ease;
+  &:active:not(:disabled, [aria-disabled="true"]),
+  &[aria-pressed="true"],
+  &[data-pressed] {
+    transform: translateY(2px);
+    box-shadow:
+      0 0 0 1px oklch(0 0 0 / 22%),
+      0 0 0 1px var(--edge),
+      0 0 0 oklch(0 0 0 / 0%);
+  }
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transition-duration: 40ms;
+  }
+  /* A key that cannot be pressed is already down and has lost its colour. */
+  &:disabled,
+  &[aria-disabled="true"] {
+    transform: translateY(2px);
+    background-color: color-mix(in oklab, var(--card), var(--muted) 45%);
+    color: #6a665f;
+    box-shadow: 0 0 0 1px oklch(0 0 0 / 14%);
+  }
+}
+@utility key-tomato {
+  --edge: var(--primary-edge);
+}
+@utility key-yellow {
+  --edge: #b98a00;
+}
+
 @layer utilities {
-  /* Glassy arena panel — used by AuctionPanel, BidConsole, RosterCard. */
-  .arena-panel {
-    background: color-mix(in oklab, var(--card) 88%, transparent);
-    box-shadow: var(--shadow-arena-panel);
-    border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-    backdrop-filter: blur(8px);
+  /* A raised block of the console. */
+  .arena-panel,
+  .arena-glow,
+  .dashboard-panel {
+    background: var(--card);
+    box-shadow: var(--elevation-module);
   }
-  /* Neon-rimmed surface for live auction displays and trophy spotlights. */
-  .arena-glow {
-    background: color-mix(in oklab, var(--card) 88%, transparent);
-    box-shadow: var(--shadow-arena-glow);
-    border: 1px solid color-mix(in oklab, var(--neon) 35%, transparent);
-    backdrop-filter: blur(10px);
+  .arena-spotlight {
+    background: var(--background);
   }
-  /* Tilted banner ribbons like the "TEAMS / BID / PLAYERS" signs in the hero.
-     The slant is a variable so a smaller pennant keeps the same angle. */
   .arena-banner {
-    background: color-mix(in oklab, var(--card) 70%, transparent);
-    border: 1px solid color-mix(in oklab, var(--neon) 40%, transparent);
+    background: var(--card);
     border-radius: var(--radius-md);
   }
-  /* Grid of light rays used behind Live Auction consoles. */
-  .arena-spotlight {
-    background:
-      radial-gradient(
-        ellipse at top,
-        color-mix(in oklab, var(--neon) 28%, transparent) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        ellipse at bottom,
-        color-mix(in oklab, var(--bid) 18%, transparent) 0%,
-        transparent 55%
-      ),
-      var(--spotlight);
-  }
-  /* Live bidding pulse — used by LiveBadge and the current bid amount. */
+  /* The lamp on a live readout. */
   .arena-pulse {
     animation: arena-pulse 2.2s ease-in-out infinite;
   }
   @keyframes arena-pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 color-mix(in oklab, var(--neon) 55%, transparent);
-      opacity: 1;
-    }
     50% {
-      box-shadow: 0 0 0 12px color-mix(in oklab, var(--neon) 0%, transparent);
-      opacity: 0.85;
+      opacity: 0.45;
     }
-  }
-  .arena-text-glow {
-    text-shadow: 0 0 24px color-mix(in oklab, var(--neon) 60%, transparent);
   }
   .arena-divider {
     height: 1px;
-    background: linear-gradient(
-      to right,
-      transparent,
-      color-mix(in oklab, var(--neon) 60%, transparent),
-      transparent
-    );
+    background: var(--border);
   }
-  /*
-    The setup console is an official's table: dense numerals read for an
-    hour at a time. Text selection, the caret, and the scrollbars are the
-    browser defaults that belong to no design system, so they are themed
-    here for the console only.
-  */
+  /* Setup is worked in for an hour at a time, so its chrome stays quiet. */
   .setup-console {
-    caret-color: var(--neon);
+    caret-color: var(--primary);
   }
   .setup-console ::selection {
-    background: color-mix(in oklab, var(--neon) 32%, transparent);
+    background: var(--warning);
     color: var(--foreground);
   }
   .setup-console * {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--foreground) 20%, transparent)
-      transparent;
+    scrollbar-color: var(--key-edge) transparent;
   }
-  /* The authenticated workspace continues the full-page sign-in arena. */
   .app-shell {
-    background:
-      radial-gradient(
-        circle at 72% 0%,
-        color-mix(in oklab, var(--neon) 10%, transparent),
-        transparent 34rem
-      ),
-      linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--spotlight) 84%, transparent),
-        color-mix(in oklab, var(--background) 96%, transparent)
-      ),
-      url("/background.png") center top / cover fixed;
-    background-color: var(--background);
+    background: var(--background);
   }
-  /* Navigation is a glass rail over the shared arena canvas. */
   .app-shell-sidebar {
-    background: color-mix(in oklab, var(--spotlight) 86%, transparent);
-    backdrop-filter: blur(18px);
+    background: var(--sidebar);
   }
-  /* Content cards remain legible while allowing the arena to show through. */
-  .dashboard-panel {
-    background: color-mix(in oklab, var(--card) 84%, transparent);
-    box-shadow: var(--shadow-arena-panel);
-    border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
-    backdrop-filter: blur(14px);
-  }
-  /* Dashboard welcome panel uses the same stage image as sign-in and Live Auction. */
   .dashboard-hero {
-    background-image:
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--spotlight) 96%, transparent) 0%,
-        color-mix(in oklab, var(--spotlight) 82%, transparent) 55%,
-        color-mix(in oklab, var(--spotlight) 55%, transparent) 100%
-      ),
-      url("/background.png");
-    background-position: center 58%;
-    background-size: auto, cover;
+    background: var(--card);
+    box-shadow: var(--elevation-module);
   }
 }
