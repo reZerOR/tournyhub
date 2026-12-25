@@ -13,3 +13,4 @@
 - [0011: Harden passwordless authentication and limit administration](0011-harden-passwordless-auth-and-limit-administration.md)
 - [0012: Carry invitation tokens in the emailed link](0012-carry-invitation-tokens-in-the-emailed-link.md)
 - [0013: Direct Assignment during Pause](0013-direct-assignment-during-pause.md)
+- [0014: Validate Bids before locking and commit them at one revision](0014-validate-bids-before-locking.md)

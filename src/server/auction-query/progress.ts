@@ -17,73 +17,75 @@ export interface TeamMinimumState {
   tierCounts: number[];
 }
 
+/** One Team as `TEAM_MINIMUM_STATES_SQL` returns it. */
+export interface TeamMinimumStateRow {
+  id: string;
+  spent: number;
+  /** Roster counts per Tier; a Player without a Tier has a null `tierId`. */
+  tierCounts: { count: number; tierId: null | string }[];
+}
+
+/**
+ * The Roster read model for the Auction in `$1`, in Team order. It is exported
+ * so a command can embed it in a larger single statement; every caller still
+ * reads the same definition of a Roster.
+ */
+export const TEAM_MINIMUM_STATES_SQL = `
+  select t."id",
+         coalesce((
+           select sum(s."amount") from "sale" s
+            where s."auction_id" = $1 and s."team_id" = t."id"
+              and s."reversed_at" is null), 0)::int as "spent",
+         coalesce((
+           select json_agg(json_build_object(
+                    'tierId', roster."tier_id", 'count', roster."count"))
+             from (
+               select pe."tier_id", count(*)::int as "count"
+                 from "player_entry" pe
+                where pe."auction_id" = $1 and pe."team_id" = t."id"
+                  and pe."is_representative"
+                group by pe."tier_id"
+               union all
+               select pe."tier_id", count(*)::int as "count"
+                 from "sale" s
+                 join "player_entry" pe on pe."id" = s."player_entry_id"
+                where s."auction_id" = $1 and s."team_id" = t."id"
+                  and s."reversed_at" is null
+                group by pe."tier_id") roster), '[]'::json) as "tierCounts"
+    from "team" t
+   where t."auction_id" = $1
+   order by t."position" asc, t."created_at" asc, t."id" asc`;
+
+/** Indexes each Team's Tier counts like the ordered Tier list. */
+export function toTeamMinimumStates(
+  rows: readonly TeamMinimumStateRow[],
+  orderedTierIds: readonly string[],
+): TeamMinimumState[] {
+  const tierIndexById = new Map(
+    orderedTierIds.map((tierId, index) => [tierId, index]),
+  );
+  return rows.map((row) => {
+    const tierCounts = orderedTierIds.map(() => 0);
+    let rosterCount = 0;
+    for (const { count, tierId } of row.tierCounts) {
+      rosterCount += count;
+      const index = tierId ? tierIndexById.get(tierId) : undefined;
+      if (index !== undefined) tierCounts[index]! += count;
+    }
+    return { id: row.id, rosterCount, spentCredits: row.spent, tierCounts };
+  });
+}
+
 /** Each Team's current Roster size, committed spend, and per-Tier counts. */
 export async function loadTeamMinimumStates(
   db: Queryable,
   auctionId: string,
   orderedTierIds: readonly string[],
 ): Promise<TeamMinimumState[]> {
-  const result = await db.query<{
-    team_id: string;
-    tier_id: null | string;
-    count: number;
-  }>(
-    `select pe."team_id", pe."tier_id", count(*)::int as count
-       from "player_entry" pe
-      where pe."auction_id" = $1 and pe."team_id" is not null
-        and pe."is_representative"
-      group by pe."team_id", pe."tier_id"
-     union all
-     select s."team_id", pe."tier_id", count(*)::int as count
-       from "sale" s
-       join "player_entry" pe on pe."id" = s."player_entry_id"
-      where s."auction_id" = $1 and s."reversed_at" is null
-      group by s."team_id", pe."tier_id"`,
-    [auctionId],
-  );
-
-  const spendResult = await db.query<{ id: string; spent: number }>(
-    `select t."id",
-            coalesce(sum(s."amount") filter (where s."reversed_at" is null), 0)::int as spent
-       from "team" t
-       left join "sale" s on s."team_id" = t."id"
-      where t."auction_id" = $1
-      group by t."id"`,
-    [auctionId],
-  );
-
-  const teams = await db.query<{ id: string }>(
-    `select "id" from "team"
-      where "auction_id" = $1
-      order by "position" asc, "created_at" asc, "id" asc`,
-    [auctionId],
-  );
-
-  const tierIndexById = new Map(
-    orderedTierIds.map((tierId, index) => [tierId, index]),
-  );
-  const spentById = new Map(spendResult.rows.map((row) => [row.id, row.spent]));
-  const byTeam = new Map<string, TeamMinimumState>();
-  for (const row of teams.rows) {
-    byTeam.set(row.id, {
-      id: row.id,
-      rosterCount: 0,
-      spentCredits: spentById.get(row.id) ?? 0,
-      tierCounts: orderedTierIds.map(() => 0),
-    });
-  }
-  for (const row of result.rows) {
-    const team = byTeam.get(row.team_id);
-    if (!team) continue;
-    team.rosterCount += row.count;
-    const tierIndex = row.tier_id ? tierIndexById.get(row.tier_id) : undefined;
-    if (tierIndex !== undefined) {
-      team.tierCounts[tierIndex] =
-        (team.tierCounts[tierIndex] ?? 0) + row.count;
-    }
-  }
-
-  return teams.rows.map((row) => byTeam.get(row.id)!);
+  const result = await db.query<TeamMinimumStateRow>(TEAM_MINIMUM_STATES_SQL, [
+    auctionId,
+  ]);
+  return toTeamMinimumStates(result.rows, orderedTierIds);
 }
 
 export interface TierProgressState {

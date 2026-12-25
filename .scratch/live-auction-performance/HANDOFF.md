@@ -7,6 +7,29 @@ re-reading the whole investigation.
 and the tickets in `.scratch/live-auction-performance/issues/`. Then do
 "Next work" below, in order, without asking for a further go-ahead.
 
+## Update 2026-12-25 — the Realtime socket was blocked by our own CSP
+
+`next.config.ts` allowed `connect-src https://<project>.supabase.co` but not
+`wss://`, and an `https:` source does not cover `wss:`. Browsers refused the
+Realtime socket, so every console fell back to the 3 s poll. Fixed in
+`src/config/content-security-policy.ts`, with a unit test. This explains "stopped
+holding a Realtime connection" below better than load does.
+
+Measured with a production build, local Supabase including Realtime, and 11
+signed-in Chrome consoles (1 Organizer, 10 Teams, 93 Player Entries):
+
+| A Bid reaches the other screens | typical | p95 |
+| --- | --- | --- |
+| socket blocked (before) | 1521 ms | 2859 ms |
+| socket allowed (after) | **38 ms** | **45 ms** |
+
+The run also covered all Teams bidding at once, a last-second Bid, pause/resume
+and an offline console: 0 mismatched Sales, 0 page errors. The Bid path itself is
+covered in ticket 08.
+
+The existing `tests/browser/live-*.spec.ts` specs that ran time out in setup:
+`addPlayerEntry` looks for an "Add Player" form that no longer matches the page.
+
 ## The problem
 
 A Live Auction with 93 Player Entries, 10 Teams and 11 connected browsers

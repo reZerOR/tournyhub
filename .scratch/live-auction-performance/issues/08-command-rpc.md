@@ -4,6 +4,31 @@ Status: ready-for-agent
 Type: backend
 Blocked by: 07
 
+## Progress (2026-12-25) — the Bid path is done without a SQL port
+
+`place_bid` was **not** ported to plpgsql, so the Legal Completion decision below
+is no longer a blocker. `placeBid` now reads everything in one unlocked
+statement, judges it in TypeScript with the existing engine, and commits in one
+statement that only matches at the revision it judged. See
+`docs/adr/0014-validate-bids-before-locking.md`. No migration is needed.
+
+The Legal Completion engines now try their heuristics before the 200,000-node
+search. Answers are unchanged (0 differences over 41,266 comparisons).
+
+Measured locally with `pnpm rehearsal:contention --rounds 30 --rtt-ms 5`:
+
+| Metric | before | after |
+| --- | --- | --- |
+| statements per accepted Bid | 24 | **2** |
+| one Bid alone, p50 | 186 ms | **16.8 ms** |
+| 9 Bids at once, p95 | 477 ms | **43.9 ms** |
+
+**Remaining:** `begin_manual_close`, `cancel_manual_close`,
+`finalize_presentation`, `select_player` and the corrections still hold the lock
+across several round trips. They run about once per lot, not once per Bid. The
+before/after on the deployed app is still unmeasured (ticket 09). There, read the
+lock from the statement starting `with bumped as`, not only `%for update%`.
+
 ## Progress (2026-09-30)
 
 **Prototyped, measured, reverted.** `finalize_presentation` was ported to a
