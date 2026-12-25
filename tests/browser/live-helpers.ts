@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 import { Pool } from "pg";
 
 import { expect } from "./fixtures";
@@ -7,6 +7,8 @@ import {
   addTeam,
   assignPlayerRepresentative,
   createDraftAuction,
+  openAuction,
+  openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
@@ -86,19 +88,16 @@ export async function setupLiveAuction(
   await signIn(organizerPage, uniqueEmail("live-organizer"));
   await createDraftAuction(organizerPage, { closeMode, title });
 
-  await organizerPage.getByRole("link", { name: "Players" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/players$/);
+  await openStation(organizerPage, "Players");
   for (const name of players) {
     await addPlayerEntry(organizerPage, name);
   }
 
-  await organizerPage.getByRole("link", { name: "Teams", exact: true }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/teams$/);
+  await openStation(organizerPage, "Teams");
   await addTeam(organizerPage, "Reds");
   await addTeam(organizerPage, "Blues");
 
-  await organizerPage.getByRole("link", { name: "Representatives" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/representatives$/);
+  await openStation(organizerPage, "Representatives");
   await assignPlayerRepresentative(
     organizerPage,
     "Reds",
@@ -112,8 +111,7 @@ export async function setupLiveAuction(
     bluesEmail,
   );
 
-  await organizerPage.getByRole("link", { name: "Rules" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/rules$/);
+  await openStation(organizerPage, "Rules");
   await organizerPage.getByLabel("Budget").fill("100");
   await organizerPage.getByLabel("Bid Increment").fill("5");
   await organizerPage.getByLabel("Minimum Roster size").fill("2");
@@ -127,8 +125,7 @@ export async function setupLiveAuction(
   await organizerPage.getByRole("button", { name: "Save Rules" }).click();
   await expect(organizerPage.getByRole("status")).toHaveText("Saved");
 
-  await organizerPage.getByRole("link", { name: "Readiness" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/readiness$/);
+  await openStation(organizerPage, "Readiness");
   await expect(
     organizerPage.getByText("Every requirement holds. This Auction is Ready."),
   ).toBeVisible();
@@ -139,11 +136,11 @@ export async function setupLiveAuction(
   const bluesRepPage = await bluesContext.newPage();
   for (const repPage of [redsRepPage, bluesRepPage]) {
     await repPage.goto("/app");
-    await repPage.getByRole("link", { name: new RegExp(title) }).click();
+    await openAuction(repPage, title);
     await expect(repPage).toHaveURL(/\/live$/);
   }
 
-  await organizerPage.getByRole("link", { name: new RegExp(title) }).click();
+  await openAuction(organizerPage, title);
   await expect(organizerPage).toHaveURL(/\/live$/);
 
   return {
@@ -156,6 +153,31 @@ export async function setupLiveAuction(
     organizerPage,
     redsRepPage,
   };
+}
+
+/** The console's own state heading; the stage card repeats its text. */
+export function consoleHeading(
+  page: Page,
+  name: "Live Auction" | "Paused",
+): Locator {
+  return page.getByRole("heading", { exact: true, level: 1, name });
+}
+
+/** The stage's status line for the Team that leads the Active Player. */
+export function leadingStatus(page: Page, teamName: string): Locator {
+  return page.getByText(`Leading: ${teamName} (leading)`);
+}
+
+/** Pauses the Auction and opens the Organizer toolkit's corrections tab. */
+export async function pauseForCorrections(
+  page: Page,
+  reason: string,
+): Promise<void> {
+  await page.getByRole("button", { name: "Pause Auction" }).click();
+  await expect(consoleHeading(page, "Paused")).toBeVisible();
+  await page.getByRole("button", { name: /Expand Toolkit/ }).click();
+  await page.getByRole("button", { name: "Corrections & Reversals" }).click();
+  await page.getByLabel("Correction Reason").fill(reason);
 }
 
 /** Offers the next Player at random and waits for the Active Player card. */

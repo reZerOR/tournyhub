@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 
 import {
+  consoleHeading,
   offerRandomPlayer,
   resetRunningAuctions,
   setupLiveAuction,
@@ -20,11 +21,17 @@ test("drives the Organizer console by keyboard and announces material changes", 
 
   try {
     // The console loads its eligible Players in its first client effect, so
-    // waiting for them proves the console is hydrated and its keyboard
-    // controls are attached.
-    await expect(
-      page.getByRole("combobox", { name: "Next Player" }).locator("option"),
-    ).toHaveCount(3, { timeout: 20_000 });
+    // seeing them in the list proves the console is hydrated and its keyboard
+    // controls are attached. The two Representatives are never offered.
+    const nextPlayer = page.getByRole("combobox", { name: "Next Player" });
+    await nextPlayer.click();
+    await expect(page.getByRole("option")).toHaveText(["Carol", "Dave"], {
+      timeout: 20_000,
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toBeHidden();
+    // Closing the list returns focus to it, where shortcuts are ignored.
+    await nextPlayer.blur();
 
     // "n" offers a random Player without touching the mouse, and the change is
     // announced politely.
@@ -38,23 +45,23 @@ test("drives the Organizer console by keyboard and announces material changes", 
     const reason = page.getByLabel("Return reason");
     await reason.fill("pnc");
     await expect(reason).toHaveValue("pnc");
-    await expect(
-      page.getByRole("heading", { name: "Live Auction" }),
-    ).toBeVisible();
+    await expect(consoleHeading(page, "Live Auction")).toBeVisible();
 
     await reason.fill("");
-    await page.locator("body").click();
+    await reason.blur();
 
     // "p" pauses and resumes, and each change is announced.
     await page.keyboard.press("p");
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible({
+    await expect(consoleHeading(page, "Paused")).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByText("The Auction is paused.")).toBeAttached();
-    await page.keyboard.press("p");
     await expect(
-      page.getByRole("heading", { name: "Live Auction" }),
-    ).toBeVisible({ timeout: 20_000 });
+      page.getByText("The Auction is paused.", { exact: true }),
+    ).toBeAttached();
+    await page.keyboard.press("p");
+    await expect(consoleHeading(page, "Live Auction")).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(
       page.getByText("The Auction is running again."),
     ).toBeAttached();
@@ -62,9 +69,12 @@ test("drives the Organizer console by keyboard and announces material changes", 
     // "c" starts the Manual Close warning, whose countdown is not a live region
     // and therefore never announces each tick.
     await page.keyboard.press("c");
-    const countdown = page.getByText(/Closing in/);
-    await expect(countdown).toBeAttached({ timeout: 20_000 });
-    await expect(countdown).not.toHaveAttribute("aria-live", /.*/);
+    // The stage and the bidding stream each show it.
+    const countdowns = page.getByText(/Closing in/);
+    await expect(countdowns).toHaveCount(2, { timeout: 20_000 });
+    for (const countdown of [countdowns.first(), countdowns.last()]) {
+      await expect(countdown).not.toHaveAttribute("aria-live", /.*/);
+    }
 
     // Sounds are off until the User opts in, and the choice is remembered.
     const sounds = page.getByRole("switch", {
@@ -95,7 +105,9 @@ test("keeps the representative's primary action visible on a phone-sized screen"
     await offerRandomPlayer(page);
     await setup.redsRepPage.setViewportSize({ width: 375, height: 667 });
 
-    await expect(setup.redsRepPage.getByText("Active Player")).toBeVisible();
+    await expect(
+      setup.redsRepPage.getByText("Active Player", { exact: true }),
+    ).toBeVisible();
     await expect(
       setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
     ).toBeVisible({ timeout: 20_000 });

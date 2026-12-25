@@ -2,7 +2,7 @@ import { Pool } from "pg";
 
 import { expect, test } from "./fixtures";
 
-import { signIn, uniqueEmail } from "./helpers";
+import { chooseOption, signIn, uniqueEmail } from "./helpers";
 
 async function latestFeedback(email: string): Promise<{
   category: string;
@@ -32,16 +32,20 @@ async function latestFeedback(email: string): Promise<{
   }
 }
 
-test("sends feedback from the current page and refuses an unauthenticated User", async ({
+test("sends feedback and refuses an unauthenticated User", async ({
   browser,
   page,
 }) => {
   const email = uniqueEmail("feedback-user");
   await signIn(page, email);
 
-  // The form is reachable from the dashboard without leaving it.
-  await page.getByText("Beta feedback").click();
-  await page.getByLabel("Category").selectOption("confusing");
+  // The form is one click away in the navigation.
+  await page.getByRole("link", { exact: true, name: "Feedback" }).click();
+  await expect(page).toHaveURL(/\/app\/feedback$/);
+  await chooseOption(
+    page.getByRole("combobox", { name: "Category" }),
+    "Something is confusing",
+  );
   await page
     .getByLabel("What happened?")
     .fill("The Active Player was hard to find on my phone.");
@@ -54,7 +58,7 @@ test("sends feedback from the current page and refuses an unauthenticated User",
   expect(report).toMatchObject({
     category: "confusing",
     message: "The Active Player was hard to find on my phone.",
-    page: "/app",
+    page: "/app/feedback",
   });
 
   // An unauthenticated visitor is redirected away from the feedback route.

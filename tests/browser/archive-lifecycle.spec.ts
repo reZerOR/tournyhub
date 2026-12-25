@@ -2,7 +2,9 @@ import { expect, test } from "./fixtures";
 
 import {
   addPlayerEntry,
+  chooseOption,
   createDraftAuction,
+  openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
@@ -14,13 +16,16 @@ test("copies an earlier Auction and archives and restores the copy", async ({
   await signIn(page, uniqueEmail("lifecycle-organizer"));
 
   await createDraftAuction(page, { title: "Lifecycle Source" });
-  await page.getByRole("link", { name: "Players" }).click();
+  await openStation(page, "Players");
   await addPlayerEntry(page, "Alice");
   await addPlayerEntry(page, "Bob");
 
   // Copy the Draft into a new one, without carrying Tier or price data.
   await page.goto("/app/auctions/new");
-  await page.getByLabel("Source Auction").selectOption({ index: 1 });
+  await chooseOption(
+    page.getByRole("combobox", { name: "Source Auction" }),
+    "Lifecycle Source (2 Players)",
+  );
   await expect(page.getByLabel("New Auction title")).toHaveValue(
     "Lifecycle Source copy",
   );
@@ -29,7 +34,7 @@ test("copies an earlier Auction and archives and restores the copy", async ({
 
   await expect(page).toHaveURL(/\/setup\/basics$/);
   await expect(page.getByLabel("Title")).toHaveValue("Lifecycle Source copy");
-  await page.getByRole("link", { name: "Players" }).click();
+  await openStation(page, "Players");
   await expect(
     page.getByRole("cell", { name: "Alice", exact: true }),
   ).toBeVisible();
@@ -48,6 +53,6 @@ test("copies an earlier Auction and archives and restores the copy", async ({
   await page.getByRole("button", { name: "Restore" }).click();
   await expect(page.getByText("You have no Archived Auctions.")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Lifecycle Source copy/ }),
+    page.getByRole("link", { name: "Continue Lifecycle Source copy" }),
   ).toBeVisible();
 });

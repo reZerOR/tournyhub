@@ -1,6 +1,8 @@
 import { expect, test } from "./fixtures";
 import type { APIRequestContext, Page } from "@playwright/test";
 
+import { openStation } from "./helpers";
+
 function uniqueEmail(label: string): string {
   return `browser-auction-${label}-${Date.now()}-${Math.floor(
     Math.random() * 1_000_000,
@@ -87,8 +89,7 @@ test("an Organizer can create a Draft Auction and its Basics autosave", async ({
   await page.reload();
   await expect(page.getByLabel("Title")).toHaveValue("Winter Classic Redux");
 
-  await page.getByRole("link", { name: "Players" }).click();
-  await expect(page).toHaveURL(/\/setup\/players$/);
+  await openStation(page, "Players");
   await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
 
   await page.goto("/app");

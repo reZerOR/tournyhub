@@ -4,6 +4,8 @@ import { expect, test } from "./fixtures";
 import type { APIRequestContext, Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 
+import { chooseOption, openStation, selectedOption } from "./helpers";
+
 function uniqueEmail(label: string): string {
   return `browser-import-${label}-${Date.now()}-${Math.floor(
     Math.random() * 1_000_000,
@@ -43,8 +45,7 @@ async function openPlayersSection(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Create Draft Auction" }).click();
   await expect(page).toHaveURL(/\/app\/auctions\/[^/]+\/setup\/basics$/);
 
-  await page.getByRole("link", { name: "Players" }).click();
-  await expect(page).toHaveURL(/\/setup\/players$/);
+  await openStation(page, "Players");
   await expect(
     page.getByRole("heading", { exact: true, name: "Players" }),
   ).toBeVisible();
@@ -80,12 +81,18 @@ test("an Organizer previews and imports Player Entries from a CSV", async ({
       ",=1+1,,\n",
   );
 
-  await expect(page.getByLabel("Map column Player Name")).toHaveValue(
-    "displayName",
-  );
-  await expect(page.getByLabel("Map column Role")).toHaveValue("role");
-  await expect(page.getByLabel("Map column Phone")).toHaveValue("phoneNumber");
-  await expect(page.getByLabel("Map column Position")).toHaveValue(/^custom:/);
+  for (const [column, target] of [
+    ["Player Name", "Display name"],
+    ["Role", "Role"],
+    ["Phone", "Phone number"],
+    ["Position", "Position"],
+  ]) {
+    await expect(
+      selectedOption(
+        page.getByRole("combobox", { name: `Map column ${column}` }),
+      ),
+    ).toHaveText(target!);
+  }
 
   await expect(
     page.getByText(/2 Player Entries accepted, 0 with warnings, 0 with errors/),
@@ -129,7 +136,10 @@ test("an Organizer imports a chosen worksheet from an XLSX file", async ({
   });
   await page.getByRole("button", { name: "Preview import" }).click();
 
-  await page.getByLabel("Worksheet").selectOption("Roster");
+  await chooseOption(
+    page.getByRole("combobox", { name: "Worksheet" }),
+    "Roster",
+  );
   await expect(
     page.getByText(/1 Player Entry accepted, 0 with warnings, 0 with errors/),
   ).toBeVisible();

@@ -3,26 +3,21 @@ import type { Page } from "@playwright/test";
 
 import {
   addPlayerEntry,
+  addTeam,
+  assignPlayerRepresentative,
   createDraftAuction,
+  expectPlayerRepresentative,
+  openStation,
   readInvitationLink,
   readOtp,
+  representativeRow,
   setFreshClientIp,
   signIn,
   uniqueEmail,
 } from "./helpers";
 
-async function addTeam(page: Page, name: string): Promise<void> {
-  const addForm = page
-    .locator("form")
-    .filter({ has: page.getByRole("button", { name: "Add Team" }) });
-  await addForm.getByLabel("Team name").fill(name);
-  await addForm.getByRole("button", { name: "Add Team" }).click();
-  await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
-}
-
 async function openRepresentatives(page: Page): Promise<void> {
-  await page.getByRole("link", { name: "Representatives" }).click();
-  await expect(page).toHaveURL(/\/setup\/representatives$/);
+  await openStation(page, "Representatives");
   await expect(
     page.getByRole("heading", { name: "Representatives" }),
   ).toBeVisible();
@@ -30,12 +25,10 @@ async function openRepresentatives(page: Page): Promise<void> {
 
 async function buildTeamsAndPlayers(page: Page, title: string): Promise<void> {
   await createDraftAuction(page, { title });
-  await page.getByRole("link", { name: "Players" }).click();
-  await expect(page).toHaveURL(/\/setup\/players$/);
+  await openStation(page, "Players");
   await addPlayerEntry(page, "Alice");
   await addPlayerEntry(page, "Bob");
-  await page.getByRole("link", { name: "Teams", exact: true }).click();
-  await expect(page).toHaveURL(/\/setup\/teams$/);
+  await openStation(page, "Teams");
   await addTeam(page, "Reds");
   await addTeam(page, "Blues");
 }
@@ -53,20 +46,15 @@ test("an Organizer assigns a registered User as a Player Representative", async 
     await buildTeamsAndPlayers(page, "Representative Draft");
     await openRepresentatives(page);
 
-    const reds = page
-      .locator("li")
-      .filter({ hasText: "Reds" })
-      .filter({ has: page.getByLabel("Representative email") });
-    await reds.getByLabel("Player Entry").selectOption({ label: "Alice" });
-    await reds.getByLabel("Representative email").fill(representativeEmail);
-    await reds
-      .getByRole("button", { name: "Assign Player Representative" })
-      .click();
-
-    await expect(page.getByText("Player Representative: Alice")).toBeVisible();
+    await assignPlayerRepresentative(
+      page,
+      "Reds",
+      "Alice",
+      representativeEmail,
+    );
 
     await page.reload();
-    await expect(page.getByText("Player Representative: Alice")).toBeVisible();
+    await expectPlayerRepresentative(page, "Reds", "Alice");
   } finally {
     await representativeContext.close();
   }
@@ -81,10 +69,7 @@ test("an invited Outside Representative can register and accept", async ({
   await buildTeamsAndPlayers(page, "Invitation Draft");
   await openRepresentatives(page);
 
-  const reds = page
-    .locator("li")
-    .filter({ hasText: "Reds" })
-    .filter({ has: page.getByLabel("Representative email") });
+  const reds = representativeRow(page, "Reds");
   await reds.getByLabel("Representative email").fill(inviteeEmail);
   await reds
     .getByRole("button", { name: "Invite Outside Representative" })
@@ -121,7 +106,10 @@ test("an invited Outside Representative can register and accept", async ({
 
     await page.reload();
     // The accepted invitee now appears as the Team's Outside Representative.
-    await expect(page.getByText(inviteeEmail)).toBeVisible();
+    await expect(
+      reds.getByText("Outside Representative", { exact: true }),
+    ).toBeVisible();
+    await expect(reds.getByText(inviteeEmail).first()).toBeVisible();
   } finally {
     await inviteeContext.close();
   }

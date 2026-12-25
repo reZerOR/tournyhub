@@ -63,7 +63,9 @@ test("moderates a User and an Auction with recorded reasons", async ({
     const victimRow = page.locator("li").filter({ hasText: victimEmail });
     await victimRow.getByLabel("Reason").fill("Abusive messages");
     await victimRow.getByRole("button", { name: "Suspend User" }).click();
-    await expect(victimRow.getByText("Suspended")).toBeVisible();
+    await expect(
+      victimRow.getByText("Suspended", { exact: true }),
+    ).toBeVisible();
 
     await victimPage.goto("/app");
     await expect(victimPage).toHaveURL(/\/sign-in/);
