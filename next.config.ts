@@ -1,28 +1,16 @@
 import type { NextConfig } from "next";
 
+import { buildContentSecurityPolicy } from "./src/config/content-security-policy";
 import { parseEnvironment } from "./src/config/environment";
 
 const environment = parseEnvironment(process.env);
 
 const isProduction = process.env.NODE_ENV === "production";
 
-/**
- * The Content Security Policy. `unsafe-eval` is needed by the development
- * compiler's hot reload and is omitted from a production build. Frame
- * ancestors is denied outright, so the application can never be framed.
- */
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' ${environment.NEXT_PUBLIC_SUPABASE_URL}`,
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
+const contentSecurityPolicy = buildContentSecurityPolicy({
+  isProduction,
+  supabaseUrl: environment.NEXT_PUBLIC_SUPABASE_URL,
+});
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },

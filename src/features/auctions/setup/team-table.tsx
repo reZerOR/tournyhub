@@ -155,7 +155,9 @@ export function TeamTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -248,7 +250,9 @@ export function TeamTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -365,7 +369,7 @@ export function TeamTable({
           <div className="relative min-w-[14rem] sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
             <Input
-              aria-label="Filter teams"
+              aria-label="Filter Teams"
               className="pl-8"
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder="Filter teams by name, color, role..."
@@ -512,7 +516,11 @@ export function TeamTable({
                 onValueChange={(val) => val && table.setPageSize(Number(val))}
                 value={String(table.getState().pagination.pageSize)}
               >
-                <SelectTrigger aria-label="Rows per page" className="h-7 w-16" size="sm">
+                <SelectTrigger
+                  aria-label="Rows per page"
+                  className="h-7 w-16"
+                  size="sm"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

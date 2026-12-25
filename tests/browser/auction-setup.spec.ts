@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures";
-import type { APIRequestContext, Page } from "@playwright/test";
-
 import { openStation } from "./helpers";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 function uniqueEmail(label: string): string {
   return `browser-auction-${label}-${Date.now()}-${Math.floor(

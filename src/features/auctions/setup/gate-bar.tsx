@@ -95,7 +95,7 @@ export function GateBar({
       <Button
         aria-describedby={readoutId}
         className={cn(
-          "gap-1.5 shadow-xs font-semibold",
+          "gap-1.5 font-semibold shadow-xs",
           ready
             ? "border-neon/40"
             : "border-border/80 text-muted-foreground hover:text-foreground",

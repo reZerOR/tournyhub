@@ -26,6 +26,7 @@
     "launch:gates": "tsx scripts/launch-gates.ts",
     "rehearsal:bid": "tsx scripts/rehearsal-bid-latency.ts",
     "rehearsal:live": "tsx scripts/rehearsal-live-auction.ts",
+    "rehearsal:contention": "tsx scripts/rehearsal-bid-contention.ts",
     "db:start": "supabase db start",
     "db:stop": "supabase stop",
     "db:migrate": "supabase migration up --local",

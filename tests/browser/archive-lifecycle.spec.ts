@@ -2,7 +2,6 @@ import { expect, test } from "./fixtures";
 
 import {
   addPlayerEntry,
-  chooseOption,
   createDraftAuction,
   openStation,
   signIn,
@@ -22,10 +21,8 @@ test("copies an earlier Auction and archives and restores the copy", async ({
 
   // Copy the Draft into a new one, without carrying Tier or price data.
   await page.goto("/app/auctions/new");
-  await chooseOption(
-    page.getByRole("combobox", { name: "Source Auction" }),
-    "Lifecycle Source (2 Players)",
-  );
+  await page.getByRole("combobox", { name: "Source Auction" }).click();
+  await page.getByRole("option", { name: /Lifecycle Source/ }).click();
   await expect(page.getByLabel("New Auction title")).toHaveValue(
     "Lifecycle Source copy",
   );

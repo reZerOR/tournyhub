@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { Pool } from "pg";
 
 import { expect } from "./fixtures";
@@ -7,7 +7,6 @@ import {
   addTeam,
   assignPlayerRepresentative,
   createDraftAuction,
-  openAuction,
   openStation,
   signIn,
   uniqueEmail,
@@ -136,11 +135,11 @@ export async function setupLiveAuction(
   const bluesRepPage = await bluesContext.newPage();
   for (const repPage of [redsRepPage, bluesRepPage]) {
     await repPage.goto("/app");
-    await openAuction(repPage, title);
+    await repPage.getByRole("link", { name: `Open ${title}` }).click();
     await expect(repPage).toHaveURL(/\/live$/);
   }
 
-  await openAuction(organizerPage, title);
+  await organizerPage.getByRole("link", { name: `Open ${title}` }).click();
   await expect(organizerPage).toHaveURL(/\/live$/);
 
   return {
@@ -155,35 +154,18 @@ export async function setupLiveAuction(
   };
 }
 
-/** The console's own state heading; the stage card repeats its text. */
-export function consoleHeading(
-  page: Page,
-  name: "Live Auction" | "Paused",
-): Locator {
-  return page.getByRole("heading", { exact: true, level: 1, name });
-}
-
-/** The stage's status line for the Team that leads the Active Player. */
-export function leadingStatus(page: Page, teamName: string): Locator {
-  return page.getByText(`Leading: ${teamName} (leading)`);
-}
-
-/** Pauses the Auction and opens the Organizer toolkit's corrections tab. */
-export async function pauseForCorrections(
-  page: Page,
-  reason: string,
-): Promise<void> {
-  await page.getByRole("button", { name: "Pause Auction" }).click();
-  await expect(consoleHeading(page, "Paused")).toBeVisible();
-  await page.getByRole("button", { name: /Expand Toolkit/ }).click();
-  await page.getByRole("button", { name: "Corrections & Reversals" }).click();
-  await page.getByLabel("Correction Reason").fill(reason);
-}
-
 /** Offers the next Player at random and waits for the Active Player card. */
 export async function offerRandomPlayer(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Random Player" }).click();
   await expect(page.getByText("No Active Player.")).toBeHidden();
+}
+
+/** Opens the Organizer's corrections, which exist only while Paused. */
+export async function openCorrections(page: Page): Promise<void> {
+  await page
+    .getByRole("button", { name: /Organizer Administration & Controls/ })
+    .click();
+  await page.getByRole("button", { name: "Corrections & Reversals" }).click();
 }
 
 /** Waits until the displayed Timed Close countdown falls below `seconds`. */
@@ -206,6 +188,38 @@ export async function waitForCountdownBelow(
       { timeout },
     )
     .toBeLessThan(seconds);
+}
+
+/**
+ * Records every countdown value the page shows from now on, including one that
+ * is on screen for a single frame, and returns the highest so far.
+ */
+export async function watchCountdown(
+  page: Page,
+): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const target = window as Window & { highestCountdown?: number };
+    target.highestCountdown = 0;
+    new MutationObserver(() => {
+      const matches =
+        document.body.textContent?.matchAll(/Closing in ([\d.]+)s/g);
+      for (const match of matches ?? [])
+        target.highestCountdown = Math.max(
+          target.highestCountdown ?? 0,
+          Number(match[1]),
+        );
+    }).observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () =>
+        (window as Window & { highestCountdown?: number }).highestCountdown ??
+        0,
+    );
 }
 
 /** The Timed Close countdown in seconds, or Infinity when it is not shown. */

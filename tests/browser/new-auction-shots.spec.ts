@@ -5,7 +5,7 @@ import {
   addTeam,
   addTier,
   assignPlayerRepresentative,
-  assignTier,
+  chooseOption,
   openStation,
   signIn,
   uniqueEmail,
@@ -113,16 +113,15 @@ test("capture the setup console shots", async ({ browser, page }) => {
     await shoot(page, "rules-desktop");
 
     await openStation(page, "Tiers");
-    await addTier(page, {
-      max: "2",
-      min: "1",
-      name: "Gold",
-      startingPrice: "50",
-    });
+    await addTier(page, { label: "Gold", max: "2", min: "1", price: "50" });
 
     // Every biddable Player needs a Tier before a Tiered Auction can start.
     for (const name of ["Carol", "Dave"]) {
-      await assignTier(page, name, "Gold");
+      await chooseOption(
+        page,
+        page.getByRole("combobox", { name: `Tier for ${name}` }),
+        "Gold",
+      );
     }
     await shoot(page, "tiers-desktop");
 

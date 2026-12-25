@@ -1,10 +1,13 @@
-import type { PoolClient } from "pg";
-
 import type { RulesMode } from "@/domain/auction";
 import { evaluateLegalCompletion } from "@/domain/legal-completion";
 import { resolveOfferedStartingPrice } from "@/domain/rules";
 import { evaluateTieredCompletion } from "@/domain/tiered-completion";
-import { loadTeamMinimumStates } from "@/server/auction-query/progress";
+import {
+  TEAM_MINIMUM_STATES_SQL,
+  toTeamMinimumStates,
+  type TeamMinimumStateRow,
+} from "@/server/auction-query/progress";
+import type { Queryable } from "@/server/database/queryable";
 
 interface RulesRow {
   budget: null | number;
@@ -36,7 +39,7 @@ interface FeasibilityTeam {
   spent: number;
 }
 
-interface Feasibility {
+export interface Feasibility {
   defaultStartingPrice: number;
   rosterMax: number;
   rosterMin: number;
@@ -45,26 +48,58 @@ interface Feasibility {
   tiers: TierRow[];
 }
 
+/** The JSON document `FEASIBILITY_SQL` returns. */
+export interface FeasibilityDocument {
+  rules: null | RulesRow;
+  supply: SupplyRow[];
+  teams: TeamMinimumStateRow[];
+  tiers: TierRow[];
+}
+
 /**
- * The locked snapshot every Legal Completion check shares: complete Rules, the
- * ordered Tiers, each Team's committed spend and current Roster, and the
- * Players that can still be allocated.
+ * The state every Legal Completion check shares, for the Auction in `$1`:
+ * complete Rules, the ordered Tiers, each Team's committed spend and current
+ * Roster, and the Players that can still be allocated. It is one scalar JSON
+ * expression, so it is always one consistent read and can be embedded in a
+ * command's own statement.
  *
  * "Still available" excludes a Player who already has an accepted Sale and a
  * Player whose Unsold Pool membership is resolved (assigned by a Forced
  * Assignment or marked Final Unsold). Those Players can no longer be offered,
  * so counting them as supply would claim a completion that cannot happen.
  */
-async function loadFeasibility(
-  client: PoolClient,
-  auctionId: string,
-): Promise<Feasibility | null> {
-  const rulesResult = await client.query<RulesRow>(
-    `select "budget", "default_starting_price", "roster_min", "roster_max"
-       from "auction_rule_set" where "auction_id" = $1`,
-    [auctionId],
-  );
-  const rules = rulesResult.rows[0];
+export const FEASIBILITY_SQL = `json_build_object(
+  'rules', (
+    select row_to_json(r) from (
+      select "budget", "default_starting_price", "roster_min", "roster_max"
+        from "auction_rule_set" where "auction_id" = $1) r),
+  'tiers', (
+    select coalesce(json_agg(r), '[]'::json) from (
+      select "id", "label", "position", "starting_price", "min_per_team",
+             "max_per_team"
+        from "tier" where "auction_id" = $1 order by "position" asc) r),
+  'teams', (
+    select coalesce(json_agg(r), '[]'::json) from (
+      ${TEAM_MINIMUM_STATES_SQL}) r),
+  'supply', (
+    select coalesce(json_agg(r), '[]'::json) from (
+      select pe."id", pe."tier_id", pe."starting_price_override"
+        from "player_entry" pe
+       where pe."auction_id" = $1
+         and not pe."is_representative"
+         and not exists (
+           select 1 from "sale" s
+            where s."player_entry_id" = pe."id" and s."reversed_at" is null)
+         and not exists (
+           select 1 from "unsold_membership" um
+            where um."player_entry_id" = pe."id"
+              and um."resolved_at" is not null)) r))`;
+
+/** Resolves the raw document, or null when the Rules are incomplete. */
+export function toFeasibility(
+  document: FeasibilityDocument,
+): Feasibility | null {
+  const { rules, tiers } = document;
   if (
     !rules ||
     rules.budget === null ||
@@ -74,34 +109,11 @@ async function loadFeasibility(
     return null;
   }
 
-  const tiersResult = await client.query<TierRow>(
-    `select "id", "label", "position", "starting_price", "min_per_team",
-            "max_per_team"
-       from "tier" where "auction_id" = $1 order by "position" asc`,
-    [auctionId],
-  );
-  const tiers = tiersResult.rows;
-
   // The same Roster read model the live snapshot and the unsold-resolution
   // commands use, so a Team's Roster can never mean two different things.
-  const rosterStates = await loadTeamMinimumStates(
-    client,
-    auctionId,
+  const rosterStates = toTeamMinimumStates(
+    document.teams,
     tiers.map((tier) => tier.id),
-  );
-
-  const supplyResult = await client.query<SupplyRow>(
-    `select pe."id", pe."tier_id", pe."starting_price_override"
-       from "player_entry" pe
-      where pe."auction_id" = $1
-        and not pe."is_representative"
-        and not exists (
-          select 1 from "sale" s
-           where s."player_entry_id" = pe."id" and s."reversed_at" is null)
-        and not exists (
-          select 1 from "unsold_membership" um
-           where um."player_entry_id" = pe."id" and um."resolved_at" is not null)`,
-    [auctionId],
   );
 
   const tierIndexById = new Map(tiers.map((tier, index) => [tier.id, index]));
@@ -115,7 +127,7 @@ async function loadFeasibility(
     spent: team.spentCredits,
   }));
 
-  const supply = supplyResult.rows.map((row) => ({
+  const supply = document.supply.map((row) => ({
     id: row.id,
     startingPrice: resolveOfferedStartingPrice({
       defaultStartingPrice,
@@ -135,6 +147,17 @@ async function loadFeasibility(
     teams,
     tiers,
   };
+}
+
+async function loadFeasibility(
+  db: Queryable,
+  auctionId: string,
+): Promise<Feasibility | null> {
+  const result = await db.query<{ feasibility: FeasibilityDocument }>(
+    `select ${FEASIBILITY_SQL} as feasibility`,
+    [auctionId],
+  );
+  return toFeasibility(result.rows[0]!.feasibility);
 }
 
 /**
@@ -177,7 +200,7 @@ function runTieredEngine(
  * finish impossible for some Team.
  */
 export async function auctionKeepsLegalCompletion(
-  client: PoolClient,
+  client: Queryable,
   {
     auctionId,
     rulesMode,
@@ -222,27 +245,22 @@ export async function auctionKeepsLegalCompletion(
  * disagree. The Bid's Player joins the bidding Team's Roster and is removed
  * from the remaining supply before the check.
  */
-export async function bidKeepsLegalCompletion(
-  client: PoolClient,
+export function bidKeepsLegalCompletion(
+  feasibility: Feasibility,
   {
     amount,
-    auctionId,
     excludePlayerEntryId,
     playerTierId,
     rulesMode,
     teamId,
   }: {
     amount: number;
-    auctionId: string;
     excludePlayerEntryId: string;
     playerTierId: null | string;
     rulesMode: RulesMode;
     teamId: string;
   },
-): Promise<boolean> {
-  const feasibility = await loadFeasibility(client, auctionId);
-  if (!feasibility) return false;
-
+): boolean {
   const { supply, tiers } = feasibility;
   const tierIndexById = new Map(tiers.map((tier, index) => [tier.id, index]));
   const remaining = supply.filter((row) => row.id !== excludePlayerEntryId);

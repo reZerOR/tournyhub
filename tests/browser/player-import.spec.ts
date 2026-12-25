@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "./fixtures";
+import { chooseOption, openStation } from "./helpers";
 import type { APIRequestContext, Page } from "@playwright/test";
 import * as XLSX from "xlsx";
-
-import { chooseOption, openStation, selectedOption } from "./helpers";
 
 function uniqueEmail(label: string): string {
   return `browser-import-${label}-${Date.now()}-${Math.floor(
@@ -86,12 +85,10 @@ test("an Organizer previews and imports Player Entries from a CSV", async ({
     ["Role", "Role"],
     ["Phone", "Phone number"],
     ["Position", "Position"],
-  ]) {
+  ] as const) {
     await expect(
-      selectedOption(
-        page.getByRole("combobox", { name: `Map column ${column}` }),
-      ),
-    ).toHaveText(target!);
+      page.getByRole("combobox", { name: `Map column ${column}` }),
+    ).toContainText(target);
   }
 
   await expect(
@@ -137,6 +134,7 @@ test("an Organizer imports a chosen worksheet from an XLSX file", async ({
   await page.getByRole("button", { name: "Preview import" }).click();
 
   await chooseOption(
+    page,
     page.getByRole("combobox", { name: "Worksheet" }),
     "Roster",
   );

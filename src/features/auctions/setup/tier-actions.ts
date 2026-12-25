@@ -87,7 +87,6 @@ export async function loadTiersBoardAction(
   };
 }
 
-
 export async function createTierAction(
   auctionId: string,
   input: {
@@ -229,4 +228,3 @@ export async function assignMultiplePlayerTiersAction(
     return toError(error);
   }
 }
-

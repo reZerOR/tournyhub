@@ -82,104 +82,69 @@ export async function createDraftAuction(
   await expect(page).toHaveURL(/\/app\/auctions\/[^/]+\/setup\/basics$/);
 }
 
-type SetupStation =
-  | "Basics"
-  | "Players"
-  | "Readiness"
-  | "Representatives"
-  | "Rules"
-  | "Teams"
-  | "Tiers";
-
-/**
- * A station's tab. Its accessible name also carries the count of open
- * requirements ("Teams 2 requirements open"), so only the start is matched.
- */
-export function stationLink(page: Page, station: SetupStation): Locator {
-  return page
-    .getByRole("navigation", { name: "Auction setup" })
-    .getByRole("link", { name: new RegExp(`^${station}\\b`) });
-}
-
+/** Moves to a Setup station through the station rail. */
 export async function openStation(
   page: Page,
-  station: SetupStation,
+  station:
+    | "Basics"
+    | "Players"
+    | "Readiness"
+    | "Representatives"
+    | "Rules"
+    | "Teams"
+    | "Tiers",
 ): Promise<void> {
-  await stationLink(page, station).click();
+  // Scoped to the rail: the sidebar also links to the signed-in User, whose
+  // test email can contain a station's name. A station's accessible name ends
+  // with its open requirements, so only its beginning is fixed.
+  await page
+    .getByRole("navigation", { name: "Auction setup tabs" })
+    .getByRole("link", { name: new RegExp(`^${station}`) })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/setup/${station.toLowerCase()}$`));
 }
 
-/**
- * Opens an Auction from the dashboard, where both its title and its action
- * button link to it.
- */
-export async function openAuction(page: Page, title: string): Promise<void> {
-  await page
-    .getByRole("link", { name: new RegExp(title) })
-    .first()
-    .click();
-}
-
-/** The text a Select shows, without its decorative icon. */
-export function selectedOption(trigger: Locator): Locator {
-  return trigger.locator("[data-slot=select-value]");
-}
-
-/**
- * Picks an option from the application's Select. It is a combobox whose
- * listbox opens in a portal, so neither `selectOption` nor a lookup inside the
- * control's own container reaches the options.
- */
+/** Picks one option of a custom Select by its visible label. */
 export async function chooseOption(
-  trigger: Locator,
-  option: string | RegExp,
+  page: Page,
+  select: Locator,
+  option: string,
 ): Promise<void> {
-  const page = trigger.page();
-  await trigger.click();
-  await page
-    .getByRole("option", { exact: typeof option === "string", name: option })
-    .click();
-  await expect(page.getByRole("listbox")).toBeHidden();
+  await select.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(select).toContainText(option);
 }
 
-/** Opens a Setup station's Add dialog and returns it. */
-export async function openAddDialog(
+/** Opens an "Add …" or "Edit …" dialog and returns it. */
+export async function openDialog(
   page: Page,
-  button: "Add Player" | "Add Team" | "Add Tier",
+  trigger: Locator,
+  title: string,
 ): Promise<Locator> {
-  // An empty Tier ladder repeats the button inside its empty state.
-  await page.getByRole("button", { name: button }).first().click();
-  const dialog = page.getByRole("dialog", { name: button });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: title });
   await expect(dialog).toBeVisible();
   return dialog;
 }
 
 export async function addTeam(page: Page, name: string): Promise<void> {
-  const dialog = await openAddDialog(page, "Add Team");
+  const dialog = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Team" }),
+    "Add Team",
+  );
   await dialog.getByLabel("Team name").fill(name);
   await dialog.getByRole("button", { name: "Add Team" }).click();
-  // The dialog closes only once the Team is saved.
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
 }
 
-/** The row of one Team on the Representatives station. */
+/** The Representatives row of one Team that still needs a Representative. */
 export function representativeRow(page: Page, teamName: string): Locator {
   return page
-    .getByRole("listitem")
-    .filter({ has: page.getByText(teamName, { exact: true }) });
-}
-
-export async function expectPlayerRepresentative(
-  page: Page,
-  teamName: string,
-  playerName: string,
-): Promise<void> {
-  const row = representativeRow(page, teamName);
-  await expect(
-    row.getByText("Player Representative", { exact: true }),
-  ).toBeVisible();
-  await expect(row.getByText(playerName, { exact: true })).toBeVisible();
+    .locator("li")
+    .filter({ hasText: teamName })
+    .filter({ has: page.getByLabel("Representative email") });
 }
 
 export async function assignPlayerRepresentative(
@@ -190,6 +155,7 @@ export async function assignPlayerRepresentative(
 ): Promise<void> {
   const row = representativeRow(page, teamName);
   await chooseOption(
+    page,
     row.getByRole("combobox", { name: "Player Entry" }),
     playerName,
   );
@@ -200,42 +166,52 @@ export async function assignPlayerRepresentative(
   await expectPlayerRepresentative(page, teamName, playerName);
 }
 
+export async function expectPlayerRepresentative(
+  page: Page,
+  teamName: string,
+  playerName: string,
+): Promise<void> {
+  const row = page
+    .locator("li")
+    .filter({ hasText: teamName })
+    .filter({ hasText: playerName });
+  await expect(
+    row.getByText("Player Representative", { exact: true }),
+  ).toBeVisible();
+}
+
 export async function addPlayerEntry(
   page: Page,
   displayName: string,
 ): Promise<void> {
-  const dialog = await openAddDialog(page, "Add Player");
+  const dialog = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Player" }),
+    "Add Player",
+  );
   await dialog.getByLabel("Display name").fill(displayName);
   await dialog.getByRole("button", { name: "Add Player" }).click();
-  // The dialog closes only once the Player Entry is saved.
   await expect(dialog).toBeHidden();
 }
 
-export async function addTier(
-  page: Page,
-  {
-    max,
-    min,
-    name,
-    startingPrice,
-  }: { max: string; min: string; name: string; startingPrice: string },
-): Promise<void> {
-  const dialog = await openAddDialog(page, "Add Tier");
-  await dialog.getByLabel("Tier name").fill(name);
-  await dialog.getByLabel("Starting Price").fill(startingPrice);
-  await dialog.getByLabel("Min per Team").fill(min);
-  await dialog.getByLabel("Max per Team").fill(max);
+export interface TierInput {
+  label: string;
+  max: string;
+  min: string;
+  price: string;
+}
+
+export async function addTier(page: Page, tier: TierInput): Promise<void> {
+  const dialog = await openDialog(
+    page,
+    // An empty ladder offers the same action a second time.
+    page.getByRole("button", { name: "Add Tier" }).first(),
+    "Add Tier",
+  );
+  await dialog.getByLabel("Tier name").fill(tier.label);
+  await dialog.getByLabel("Starting Price").fill(tier.price);
+  await dialog.getByLabel("Min per Team").fill(tier.min);
+  await dialog.getByLabel("Max per Team").fill(tier.max);
   await dialog.getByRole("button", { name: "Add Tier" }).click();
   await expect(dialog).toBeHidden();
-}
-
-/** Assigns a Player to a Tier and waits for the committed assignment. */
-export async function assignTier(
-  page: Page,
-  playerName: string,
-  tierName: string,
-): Promise<void> {
-  const select = page.getByRole("combobox", { name: `Tier for ${playerName}` });
-  await chooseOption(select, tierName);
-  await expect(selectedOption(select)).toHaveText(tierName);
 }

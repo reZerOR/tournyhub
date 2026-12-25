@@ -173,9 +173,10 @@ export async function getLiveSnapshot(
   const auction = auctionResult.rows[0];
   if (!auction || !isLiveStatus(auction.status)) return null;
 
-  const [presentationResult, teamsResult, tierResult] = await Promise.all([
-    db.query<PresentationRow>(
-      `select pp."id", pp."player_entry_id", pp."tier_id", pp."starting_price",
+  const [presentationResult, teamsResult, tierResult, rules] =
+    await Promise.all([
+      db.query<PresentationRow>(
+        `select pp."id", pp."player_entry_id", pp."tier_id", pp."starting_price",
               pp."selection_method", pp."state", pp."warning_deadline",
               pp."close_deadline", pe."display_name", pe."role",
               pe."external_player_id",
@@ -185,30 +186,44 @@ export async function getLiveSnapshot(
          left join "tier" t on t."id" = pp."tier_id"
         where pp."auction_id" = $1 and pp."state" in ('open', 'closing')
         limit 1`,
-      [auctionId],
-    ),
-    db.query<TeamRow>(
-      `select "id", "name", "color", "position", "representative_user_id"
+        [auctionId],
+      ),
+      db.query<TeamRow>(
+        `select "id", "name", "color", "position", "representative_user_id"
          from "team"
         where "auction_id" = $1
         order by "position" asc, "created_at" asc, "id" asc`,
-      [auctionId],
-    ),
-    db.query<{
-      id: string;
-      label: string;
-      max_per_team: number;
-      min_per_team: number;
-      position: number;
-      starting_price: number;
-    }>(
-      `select "id", "label", "max_per_team", "min_per_team", "position",
+        [auctionId],
+      ),
+      db.query<{
+        id: string;
+        label: string;
+        max_per_team: number;
+        min_per_team: number;
+        position: number;
+        starting_price: number;
+      }>(
+        `select "id", "label", "max_per_team", "min_per_team", "position",
               "starting_price"
          from "tier" where "auction_id" = $1
         order by "position" asc`,
-      [auctionId],
-    ),
-  ]);
+        [auctionId],
+      ),
+      // One read of the Rule Set serves the Budget, Roster limits, Bid Increment
+      // and Timed Close duration.
+      db.query<{
+        bid_increment: null | number;
+        budget: null | number;
+        roster_max: null | number;
+        roster_min: null | number;
+        timed_close_seconds: number;
+      }>(
+        `select "budget", "roster_min", "roster_max", "bid_increment",
+              "timed_close_seconds"
+         from "auction_rule_set" where "auction_id" = $1`,
+        [auctionId],
+      ),
+    ]);
 
   const presentation = presentationResult.rows[0] ?? null;
   const tiers = tierResult.rows;
@@ -340,21 +355,6 @@ export async function getLiveSnapshot(
     }),
   );
 
-  // One read of the Rule Set serves the Budget, Roster limits, Bid Increment and
-  // Timed Close duration. It is a single row, so reading it twice only adds a
-  // round trip to every snapshot.
-  const rules = await db.query<{
-    bid_increment: null | number;
-    budget: null | number;
-    roster_max: null | number;
-    roster_min: null | number;
-    timed_close_seconds: number;
-  }>(
-    `select "budget", "roster_min", "roster_max", "bid_increment",
-            "timed_close_seconds"
-       from "auction_rule_set" where "auction_id" = $1`,
-    [auctionId],
-  );
   const ruleSet = rules.rows[0];
   const budget = ruleSet?.budget ?? 0;
   const rosterMax = ruleSet?.roster_max ?? 0;
@@ -435,11 +435,28 @@ export async function getLiveSnapshot(
       })
     : null;
 
-  const [progress, openRound, pool, players] = await Promise.all([
+  const [progress, openRound, pool, players, eligible] = await Promise.all([
     loadTierProgress(db, auctionId),
     loadOpenUnsoldRound(db, auctionId),
     loadUnsoldPool(db, auctionId, 0),
     loadLivePlayers(db, auctionId),
+    db.query<{ count: number }>(
+      `select count(*)::int as count from "player_entry" pe
+      where pe."auction_id" = $1 and not pe."is_representative"
+        ${auction.rules_mode === "tiered" ? `and pe."tier_id" = $2` : ""}
+        and not exists (
+          select 1 from "player_presentation" pp
+           where pp."player_entry_id" = pe."id"
+             and pp."state" in ('open', 'closing', 'sold', 'unsold'))
+        and not exists (
+          select 1 from "sale" s
+           where s."player_entry_id" = pe."id" and s."reversed_at" is null)`,
+      auction.rules_mode === "tiered" && auction.active_tier_id
+        ? [auctionId, auction.active_tier_id]
+        : auction.rules_mode === "tiered"
+          ? [auctionId, null]
+          : [auctionId],
+    ),
   ]);
 
   const deficient = deficientTeamIds({
@@ -473,24 +490,6 @@ export async function getLiveSnapshot(
         sequence: openRound.sequence,
       }
     : null;
-
-  const eligible = await db.query<{ count: number }>(
-    `select count(*)::int as count from "player_entry" pe
-      where pe."auction_id" = $1 and not pe."is_representative"
-        ${auction.rules_mode === "tiered" ? `and pe."tier_id" = $2` : ""}
-        and not exists (
-          select 1 from "player_presentation" pp
-           where pp."player_entry_id" = pe."id"
-             and pp."state" in ('open', 'closing', 'sold', 'unsold'))
-        and not exists (
-          select 1 from "sale" s
-           where s."player_entry_id" = pe."id" and s."reversed_at" is null)`,
-    auction.rules_mode === "tiered" && auction.active_tier_id
-      ? [auctionId, auction.active_tier_id]
-      : auction.rules_mode === "tiered"
-        ? [auctionId, null]
-        : [auctionId],
-  );
 
   return {
     role: role.role,

@@ -73,7 +73,11 @@ export async function resolveRemainingTierPlayer(
     if (stored) {
       await client.query("rollback");
       return stored.actorUserId === input.actorUserId
-        ? { result: stored.result, revision: auction.revision, status: "replayed" }
+        ? {
+            result: stored.result,
+            revision: auction.revision,
+            status: "replayed",
+          }
         : { status: "unauthorized" };
     }
 
@@ -87,11 +91,19 @@ export async function resolveRemainingTierPlayer(
     }
     if (auction.rulesMode !== "tiered") {
       await client.query("rollback");
-      return reject("tier_not_in_auction", auction.revision, "This Auction does not use Tiered rules.");
+      return reject(
+        "tier_not_in_auction",
+        auction.revision,
+        "This Auction does not use Tiered rules.",
+      );
     }
     if (auction.activeTierId !== input.tierId) {
       await client.query("rollback");
-      return reject("tier_not_in_auction", auction.revision, "That Tier is not currently active.");
+      return reject(
+        "tier_not_in_auction",
+        auction.revision,
+        "That Tier is not currently active.",
+      );
     }
 
     const tier = await loadTierRow(client, input.auctionId, input.tierId);
@@ -152,7 +164,10 @@ export async function resolveRemainingTierPlayer(
       `select "id" from "team" where "auction_id" = $1`,
       [input.auctionId],
     );
-    const tierCountsResult = await client.query<{ count: number; team_id: string }>(
+    const tierCountsResult = await client.query<{
+      count: number;
+      team_id: string;
+    }>(
       `select pe."team_id", count(*)::int as count
          from "player_entry" pe
         where pe."auction_id" = $1 and pe."tier_id" = $2 and pe."team_id" is not null and pe."is_representative"
@@ -167,7 +182,10 @@ export async function resolveRemainingTierPlayer(
     );
     const countsByTeam = new Map<string, number>();
     for (const row of tierCountsResult.rows) {
-      countsByTeam.set(row.team_id, (countsByTeam.get(row.team_id) ?? 0) + row.count);
+      countsByTeam.set(
+        row.team_id,
+        (countsByTeam.get(row.team_id) ?? 0) + row.count,
+      );
     }
     const eligibleTeams = teamsResult.rows.filter(
       (t) => (countsByTeam.get(t.id) ?? 0) < tier.max_per_team,
@@ -185,7 +203,10 @@ export async function resolveRemainingTierPlayer(
     const basePrice = player.starting_price_override ?? tier.starting_price;
     let finalAmount = basePrice;
     if (input.pricing === "average") {
-      const avgResult = await client.query<{ avg_price: number; count: number }>(
+      const avgResult = await client.query<{
+        avg_price: number;
+        count: number;
+      }>(
         `select coalesce(round(avg(s."amount")), 0)::int as avg_price,
                 count(s."id")::int as count
            from "sale" s
@@ -271,7 +292,13 @@ export async function resolveRemainingTierPlayer(
            "amount", "source")
        values ($1, $2, $3, $4, $5, 'forced')
        returning "id"`,
-      [input.auctionId, presentationId, input.playerEntryId, input.teamId, finalAmount],
+      [
+        input.auctionId,
+        presentationId,
+        input.playerEntryId,
+        input.teamId,
+        finalAmount,
+      ],
     );
     const saleId = saleResult.rows[0]!.id;
 

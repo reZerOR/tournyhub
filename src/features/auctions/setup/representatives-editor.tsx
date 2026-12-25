@@ -68,13 +68,12 @@ function TeamRepresentative({
   const hasRepresentation = Boolean(view.user || view.invitation);
 
   const savedPlayerEntryId = view.playerEntry?.id;
-  const currentEntryId =
-    availableEntries.some((e) => e.id === playerEntryId)
-      ? playerEntryId
-      : (savedPlayerEntryId &&
-          availableEntries.some((e) => e.id === savedPlayerEntryId)
-        ? savedPlayerEntryId
-        : (availableEntries[0]?.id ?? ""));
+  const currentEntryId = availableEntries.some((e) => e.id === playerEntryId)
+    ? playerEntryId
+    : savedPlayerEntryId &&
+        availableEntries.some((e) => e.id === savedPlayerEntryId)
+      ? savedPlayerEntryId
+      : (availableEntries[0]?.id ?? "");
 
   const entryItems = availableEntries.map((entry) => ({
     label: entry.displayName,
@@ -150,7 +149,7 @@ function TeamRepresentative({
   return (
     <li
       className={cn(
-        "flex flex-col gap-3 py-4 first:pt-0 last:pb-0 transition-colors",
+        "flex flex-col gap-3 py-4 transition-colors first:pt-0 last:pb-0",
         view.team.color && "border-l-4 pl-3.5",
       )}
       style={
@@ -205,82 +204,84 @@ function TeamRepresentative({
       </div>
 
       {/* Representation Card with Visual Hierarchy */}
-      {view.user && !isEditing && (() => {
-        const displayName =
-          view.team.representativeType === "player" && view.playerEntry
-            ? view.playerEntry.displayName
-            : (view.user.name || view.user.email);
-        const showEmailSubline =
-          Boolean(view.user.email) &&
-          displayName.trim().toLowerCase() !==
-            view.user.email.trim().toLowerCase();
+      {view.user &&
+        !isEditing &&
+        (() => {
+          const displayName =
+            view.team.representativeType === "player" && view.playerEntry
+              ? view.playerEntry.displayName
+              : view.user.name || view.user.email;
+          const showEmailSubline =
+            Boolean(view.user.email) &&
+            displayName.trim().toLowerCase() !==
+              view.user.email.trim().toLowerCase();
 
-        return (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border/70 bg-card/60 p-3.5 shadow-2xs">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <UserCheck className="size-4.5" />
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-foreground text-sm">
-                    {displayName}
-                  </span>
-                  <Badge
-                    variant={
-                      view.team.representativeType === "player"
-                        ? "secondary"
-                        : "outline"
-                    }
-                  >
-                    {view.team.representativeType === "player"
-                      ? "Player Representative"
-                      : "Outside Representative"}
-                  </Badge>
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border/70 bg-card/60 p-3.5 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <UserCheck className="size-4.5" />
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  {showEmailSubline && (
-                    <span className="flex items-center gap-1">
-                      <Mail className="size-3 text-muted-foreground/70" />
-                      {view.user.email}
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-foreground">
+                      {displayName}
                     </span>
-                  )}
-                  {view.team.representativeType === "player" &&
-                    view.user.name &&
-                    view.user.name !== displayName && (
-                      <span className="text-muted-foreground/80">
-                        Account: {view.user.name}
+                    <Badge
+                      variant={
+                        view.team.representativeType === "player"
+                          ? "secondary"
+                          : "outline"
+                      }
+                    >
+                      {view.team.representativeType === "player"
+                        ? "Player Representative"
+                        : "Outside Representative"}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    {showEmailSubline && (
+                      <span className="flex items-center gap-1">
+                        <Mail className="size-3 text-muted-foreground/70" />
+                        {view.user.email}
                       </span>
                     )}
+                    {view.team.representativeType === "player" &&
+                      view.user.name &&
+                      view.user.name !== displayName && (
+                        <span className="text-muted-foreground/80">
+                          Account: {view.user.name}
+                        </span>
+                      )}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                disabled={pending}
-                onClick={startEditing}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                <Pencil className="size-3.5" />
-                Edit
-              </Button>
-              <Button
-                disabled={pending}
-                onClick={remove}
-                size="sm"
-                type="button"
-                variant="destructive"
-              >
-                <Trash2 className="size-3.5" />
-                Remove
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  disabled={pending}
+                  onClick={startEditing}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <Pencil className="size-3.5" />
+                  Edit
+                </Button>
+                <Button
+                  disabled={pending}
+                  onClick={remove}
+                  size="sm"
+                  type="button"
+                  variant="destructive"
+                >
+                  <Trash2 className="size-3.5" />
+                  Remove
+                </Button>
+              </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
 
       {/* Pending Invitation Card */}
       {view.invitation && !view.user && !isEditing && (
@@ -291,7 +292,7 @@ function TeamRepresentative({
             </div>
             <div className="flex flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-foreground text-sm">
+                <span className="text-sm font-semibold text-foreground">
                   {view.invitation.email}
                 </span>
                 <Badge variant="warning">Invitation Pending</Badge>
@@ -379,8 +380,8 @@ function TeamRepresentative({
                   >
                     {(val: string | null) =>
                       val
-                        ? (availableEntries.find((e) => e.id === val)?.displayName ??
-                          val)
+                        ? (availableEntries.find((e) => e.id === val)
+                            ?.displayName ?? val)
                         : undefined
                     }
                   </SelectValue>

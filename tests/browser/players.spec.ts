@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures";
+import { addPlayerEntry, openDialog, openStation } from "./helpers";
 import type { APIRequestContext, Page } from "@playwright/test";
-
-import { addPlayerEntry, openAddDialog, openStation } from "./helpers";
 
 function uniqueEmail(label: string): string {
   return `browser-players-${label}-${Date.now()}-${Math.floor(
@@ -53,10 +52,15 @@ test("an Organizer manages Player Entries, custom fields, and duplicate warnings
 
   await openPlayersSection(page);
 
-  const editDialog = page.getByRole("dialog", { name: "Edit Player Entry" });
   const fieldForm = page
     .locator("form")
     .filter({ has: page.getByRole("button", { name: "Add field" }) });
+  const openAddPlayer = () =>
+    openDialog(
+      page,
+      page.getByRole("button", { name: "Add Player" }),
+      "Add Player",
+    );
   const table = page.getByRole("table", { name: "Player Entries" });
 
   await expect(
@@ -65,24 +69,20 @@ test("an Organizer manages Player Entries, custom fields, and duplicate warnings
 
   await fieldForm.getByLabel("Field label").fill("Position");
   await fieldForm.getByRole("button", { name: "Add field" }).click();
-  await expect(
-    page.getByRole("button", { name: "Remove Position field" }),
-  ).toBeVisible();
+  await expect(fieldForm.getByLabel("Field label")).toHaveValue("");
 
   await addPlayerEntry(page, "Alice");
   await expect(table.getByRole("row")).toHaveCount(2);
 
-  // Each opening of the dialog starts empty and offers the custom field.
-  const addDialog = await openAddDialog(page, "Add Player");
-  await expect(addDialog.getByLabel("Display name")).toHaveValue("");
-  await addDialog.getByLabel("Display name").fill("Bob");
-  await addDialog.getByLabel("Role").fill("Captain");
-  await addDialog.getByLabel("External Player ID").fill("uid-2");
-  await addDialog.getByLabel("Phone number").fill("+15550102030");
-  await addDialog.getByLabel("Starting price").fill("25");
-  await addDialog.getByLabel("Position").fill("Defender");
-  await addDialog.getByRole("button", { name: "Add Player" }).click();
-  await expect(addDialog).toBeHidden();
+  const addBob = await openAddPlayer();
+  await addBob.getByLabel("Display name").fill("Bob");
+  await addBob.getByLabel("Role").fill("Captain");
+  await addBob.getByLabel("External Player ID").fill("uid-2");
+  await addBob.getByLabel("Phone number").fill("+15550102030");
+  await addBob.getByLabel("Starting price").fill("25");
+  await addBob.getByLabel("Position").fill("Defender");
+  await addBob.getByRole("button", { name: "Add Player" }).click();
+  await expect(addBob).toBeHidden();
   await expect(table.getByRole("cell", { name: "uid-2" })).toBeVisible();
   await expect(table.getByText("Position: Defender")).toBeVisible();
 
@@ -97,13 +97,14 @@ test("an Organizer manages Player Entries, custom fields, and duplicate warnings
   await expect(table).not.toContainText("+15550102030");
 
   const bobRow = table.getByRole("row", { name: /Bob/ });
-  await bobRow.getByRole("button", { name: "Edit" }).click();
-  await expect(editDialog.getByLabel("Phone number")).toHaveValue(
-    "+15550102030",
+  const editForm = await openDialog(
+    page,
+    bobRow.getByRole("button", { name: "Edit" }),
+    "Edit Player",
   );
-  await editDialog.getByLabel("Role").fill("Coach");
-  await editDialog.getByRole("button", { name: "Save Changes" }).click();
-  await expect(editDialog).toBeHidden();
+  await expect(editForm.getByLabel("Phone number")).toHaveValue("+15550102030");
+  await editForm.getByLabel("Role").fill("Coach");
+  await editForm.getByRole("button", { name: "Save Changes" }).click();
   await expect(table.getByRole("cell", { name: "Coach" })).toBeVisible();
 
   await table

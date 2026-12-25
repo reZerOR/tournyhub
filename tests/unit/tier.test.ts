@@ -97,4 +97,3 @@ describe("must-have tiers", () => {
     expect(tierCapacity({ maxPerTeam: 3, minPerTeam: 1 }, 3)).toBeNull();
   });
 });
-

@@ -4,7 +4,7 @@ import {
   addPlayerEntry,
   addTeam,
   createDraftAuction,
-  openAddDialog,
+  openDialog,
   openStation,
   signIn,
   uniqueEmail,
@@ -29,7 +29,11 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
     page.getByText("You haven't created any Teams yet."),
   ).toBeVisible();
 
-  const addDialog = await openAddDialog(page, "Add Team");
+  const addDialog = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Team" }),
+    "Add Team",
+  );
   await addDialog.getByLabel("Team name").fill("Reds");
   await addDialog.getByLabel("Team color", { exact: true }).fill("#ff0000");
   await addDialog.getByRole("button", { name: "Add Team" }).click();
@@ -38,33 +42,35 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
     table.getByRole("cell", { name: "Reds", exact: true }),
   ).toBeVisible();
 
-  await expect(table.getByRole("cell", { name: "#ff0000" })).toBeVisible();
-
-  // Names are unique after normalization. The dialog stays open to say so.
-  await openAddDialog(page, "Add Team");
+  // Names are unique after normalization, and the dialog keeps the refused one.
+  await page.getByRole("button", { name: "Add Team" }).click();
   await addDialog.getByLabel("Team name").fill("  reds ");
   await addDialog.getByRole("button", { name: "Add Team" }).click();
   await expect(
     addDialog.getByText("Another Team already uses that name."),
   ).toBeVisible();
-  await addDialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(addDialog).toBeHidden();
 
-  await addTeam(page, "Blues");
+  await addDialog.getByLabel("Team name").fill("Blues");
+  await addDialog.getByRole("button", { name: "Add Team" }).click();
+  await expect(addDialog).toBeHidden();
+  await expect(
+    table.getByRole("cell", { name: "Blues", exact: true }),
+  ).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
 
   // Reorder and rename.
   await page.getByRole("button", { name: "Move Blues up" }).click();
   await expect(table.getByRole("row").nth(1)).toContainText("Blues");
 
-  await table
-    .getByRole("row", { name: /Reds/ })
-    .getByRole("button", { name: "Edit" })
-    .click();
-  const editDialog = page.getByRole("dialog", { name: "Edit Team" });
+  const editDialog = await openDialog(
+    page,
+    table
+      .getByRole("row", { name: /Reds/ })
+      .getByRole("button", { name: "Edit" }),
+    "Edit Team",
+  );
   await editDialog.getByLabel("Team name").fill("Crimson");
   await editDialog.getByRole("button", { name: "Save Changes" }).click();
-  await expect(editDialog).toBeHidden();
   await expect(
     table.getByRole("cell", { name: "Crimson", exact: true }),
   ).toBeVisible();

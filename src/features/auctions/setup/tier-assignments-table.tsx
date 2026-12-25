@@ -28,7 +28,6 @@ import {
   X,
 } from "lucide-react";
 
-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -163,7 +162,9 @@ export function TierAssignmentsTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -263,7 +264,7 @@ export function TierAssignmentsTable({
                 <SelectTrigger
                   aria-label={`Tier for ${assignment.displayName}`}
                   className={cn(
-                    "h-8 w-44 text-xs ml-auto",
+                    "ml-auto h-8 w-44 text-xs",
                     currentTier
                       ? "font-medium text-foreground"
                       : "text-muted-foreground",
@@ -321,7 +322,6 @@ export function TierAssignmentsTable({
           return posA - posB;
         },
       },
-
     ],
     [onAssignSingle, pending, teamCount, tierCounts, tierMap, tiers],
   );
@@ -391,7 +391,6 @@ export function TierAssignmentsTable({
     }
   }
 
-
   return (
     <div className="flex flex-col gap-4">
       {/* Search, Filter, and Bulk Actions Toolbar */}
@@ -402,9 +401,9 @@ export function TierAssignmentsTable({
             <div className="relative min-w-[14rem] sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
               <Input
+                aria-label="Search Players"
                 className="pl-8 text-sm"
                 onChange={(e) => setGlobalFilter(e.target.value)}
-                aria-label="Search players"
                 placeholder="Search players by name or role..."
                 value={globalFilter}
               />
@@ -532,7 +531,7 @@ export function TierAssignmentsTable({
               >
                 <SelectTrigger
                   aria-label="Tier for selected players"
-                  className="h-8 w-56 text-xs bg-background"
+                  className="h-8 w-56 bg-background text-xs"
                 >
                   <SelectValue placeholder="Choose a tier..." />
                 </SelectTrigger>
@@ -611,7 +610,7 @@ export function TierAssignmentsTable({
                       header.column.id === "displayName" &&
                         "w-full min-w-[180px]",
                       header.column.id === "tierId" &&
-                        "w-[240px] text-right pr-4",
+                        "w-[240px] pr-4 text-right",
                     )}
                     key={header.id}
                   >
@@ -640,7 +639,7 @@ export function TierAssignmentsTable({
                         cell.column.id === "displayName" &&
                           "w-full min-w-[180px]",
                         cell.column.id === "tierId" &&
-                          "w-[240px] text-right pr-4",
+                          "w-[240px] pr-4 text-right",
                       )}
                       key={cell.id}
                     >
@@ -653,10 +652,9 @@ export function TierAssignmentsTable({
                 </TableRow>
               ))
             ) : (
-
               <TableRow>
                 <TableCell
-                  className="h-36 whitespace-normal text-center"
+                  className="h-36 text-center whitespace-normal"
                   colSpan={columns.length}
                 >
                   {assignments.length === 0 ? (

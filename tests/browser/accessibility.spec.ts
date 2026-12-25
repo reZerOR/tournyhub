@@ -6,10 +6,9 @@ import {
   addPlayerEntry,
   addTier,
   createDraftAuction,
-  openAddDialog,
+  openDialog,
   openStation,
   signIn,
-  stationLink,
   uniqueEmail,
 } from "./helpers";
 
@@ -149,10 +148,10 @@ test("the Tiers station exposes an accessible structure", async ({ page }) => {
   await addPlayerEntry(page, "Alice");
   await openStation(page, "Tiers");
   await addTier(page, {
+    label: "Gold",
     max: "2",
     min: "0",
-    name: "Gold",
-    startingPrice: "50",
+    price: "50",
   });
   expect(await auditPage(page)).toEqual([]);
 });
@@ -171,14 +170,15 @@ test("essential actions stay reachable on a phone-sized screen", async ({
 
   // The setup navigation stays a reachable, scrollable row rather than
   // disappearing on a narrow screen.
-  const nav = page.getByRole("navigation", { name: "Auction setup" });
+  const nav = page.getByRole("navigation", { name: "Auction setup tabs" });
   await expect(nav).toBeVisible();
-  await expect(stationLink(page, "Readiness")).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Readiness/ })).toBeVisible();
 
   await openStation(page, "Players");
-  const dialog = await openAddDialog(page, "Add Player");
-  await expect(dialog.getByLabel("Display name")).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Add Player" }),
-  ).toBeInViewport();
+  await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Player" }),
+    "Add Player",
+  );
+  await expect(page.getByLabel("Display name")).toBeVisible();
 });

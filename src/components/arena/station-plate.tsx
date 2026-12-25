@@ -1,7 +1,6 @@
 import * as React from "react";
 import { cn } from "cn";
 
-
 /*
   StationPlate — one station of the Setup console. The pennant names the
   station, the monospace readout on the right carries its live count, and

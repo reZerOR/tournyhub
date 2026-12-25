@@ -5,7 +5,7 @@ import {
   type RealtimeChannel,
   type SupabaseClient,
 } from "@supabase/supabase-js";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { LiveSnapshot } from "@/domain/live";
 import { parseLiveDeltaEvent, type LiveDeltaEvent } from "@/domain/live-delta";
@@ -61,6 +61,8 @@ interface UseLiveSyncOptions {
  */
 export function useLiveSync(options: UseLiveSyncOptions): {
   realtimeConnected: boolean;
+  /** Pulls the current state now, for a change the console could not apply. */
+  resync: () => void;
   /**
    * True while a check is in flight. A pull that is merely slow is not a lost
    * connection, so the console must not degrade its controls for one.
@@ -72,6 +74,8 @@ export function useLiveSync(options: UseLiveSyncOptions): {
   const [syncing, setSyncing] = useState(false);
   const revisionRef = useRef(options.revision);
   const handlers = useRef(options);
+  const pullRef = useRef<() => void>(() => {});
+  const resync = useCallback(() => pullRef.current(), []);
 
   useEffect(() => {
     revisionRef.current = options.revision;
@@ -151,6 +155,8 @@ export function useLiveSync(options: UseLiveSyncOptions): {
         if (!cancelled) setSyncing(false);
       }
     }
+
+    pullRef.current = () => void pull();
 
     function setSocket(up: boolean) {
       if (socketUp === up) return;
@@ -238,5 +244,5 @@ export function useLiveSync(options: UseLiveSyncOptions): {
     };
   }, [auctionId]);
 
-  return { realtimeConnected, syncing };
+  return { realtimeConnected, resync, syncing };
 }

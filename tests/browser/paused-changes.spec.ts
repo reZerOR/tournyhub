@@ -1,11 +1,7 @@
 import { expect, test } from "./fixtures";
 
-import { openAuction, signIn, uniqueEmail } from "./helpers";
-import {
-  consoleHeading,
-  resetRunningAuctions,
-  setupLiveAuction,
-} from "./live-helpers";
+import { signIn, uniqueEmail } from "./helpers";
+import { resetRunningAuctions, setupLiveAuction } from "./live-helpers";
 
 test.beforeEach(resetRunningAuctions);
 test.afterAll(resetRunningAuctions);
@@ -26,7 +22,9 @@ test("replaces a representative while Paused and strips the former representativ
     await signIn(replacementPage, replacementEmail);
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(consoleHeading(page, "Paused")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible();
 
     await page.getByRole("link", { name: "Manage Changes" }).click();
     await expect(page).toHaveURL(/\/manage$/);
@@ -55,7 +53,9 @@ test("replaces a representative while Paused and strips the former representativ
 
     // The replacement holds the Team's controls.
     await replacementPage.goto("/app");
-    await openAuction(replacementPage, "Replacement Auction");
+    await replacementPage
+      .getByRole("link", { name: "Open Replacement Auction" })
+      .click();
     await expect(replacementPage).toHaveURL(/\/live$/);
     await expect(
       replacementPage.getByRole("heading", { name: "Your Team" }),
@@ -77,7 +77,9 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
 
   try {
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(consoleHeading(page, "Paused")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible();
 
     await page.getByRole("link", { name: "Manage Changes" }).click();
     await expect(page).toHaveURL(/\/manage$/);
@@ -90,11 +92,10 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
     ).toBeVisible();
 
     // Every Team sees the same increase on its console.
+    await page.goto("/app");
     await page
-      .locator("#main")
-      .getByRole("link", { name: "Dashboard" })
+      .getByRole("link", { name: "Open Paused Change Auction" })
       .click();
-    await openAuction(page, "Paused Change Auction");
     await expect(page).toHaveURL(/\/live$/);
     const redsRow = page.locator("li").filter({ hasText: "Reds" });
     await expect(redsRow.getByText(/Remaining 125/)).toBeVisible({

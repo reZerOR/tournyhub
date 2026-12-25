@@ -52,7 +52,7 @@ export function TeamColorInput({
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
         {/* Actual native color picker input */}
-        <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-input bg-card shadow-xs transition-colors hover:border-ring focus-within:ring-2 focus-within:ring-ring">
+        <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-input bg-card shadow-xs transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-ring">
           <input
             aria-label="Choose team color"
             className="absolute -inset-2 size-[150%] cursor-pointer border-0 bg-transparent p-0"
@@ -101,7 +101,7 @@ export function TeamColorInput({
             className={cn(
               "size-6 rounded-md border transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ring",
               trimmed.toLowerCase() === preset.value.toLowerCase()
-                ? "border-foreground ring-2 ring-foreground/40 scale-105"
+                ? "scale-105 border-foreground ring-2 ring-foreground/40"
                 : "border-border/60 hover:border-foreground/40",
             )}
             key={preset.value}

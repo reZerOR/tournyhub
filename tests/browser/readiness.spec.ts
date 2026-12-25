@@ -5,12 +5,11 @@ import {
   addTeam,
   assignPlayerRepresentative,
   createDraftAuction,
-  openAuction,
   openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
-import { leadingStatus, resetRunningAuctions } from "./live-helpers";
+import { resetRunningAuctions, watchCountdown } from "./live-helpers";
 
 test.beforeEach(resetRunningAuctions);
 // Leave the service clean: the beta allows only one Live Auction, and a spec
@@ -78,7 +77,9 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await expect(startedRow.getByText("Live", { exact: true })).toBeVisible();
 
     // The dashboard opens the private Live console for a Live Auction.
-    await openAuction(page, "Startable Auction");
+    await startedRow
+      .getByRole("link", { name: "Open Startable Auction" })
+      .click();
     await expect(page).toHaveURL(/\/live$/);
 
     // The Organizer offers the next Player.
@@ -88,7 +89,7 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     // A Team Representative sees the committed Player and submits the exact Bid.
     const repPage = await firstRepContext.newPage();
     await repPage.goto("/app");
-    await openAuction(repPage, "Startable Auction");
+    await repPage.getByRole("link", { name: "Open Startable Auction" }).click();
     await expect(repPage).toHaveURL(/\/live$/);
     await repPage.getByRole("button", { name: /^Bid \d+$/ }).click();
     await expect(
@@ -97,12 +98,17 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
 
     // The Organizer's console picks up the committed Bid and its new revision
     // before closing, exactly as a real Organizer would see the leader change.
-    await expect(leadingStatus(page, "Reds")).toBeVisible();
+    await expect(page.getByText("Leading: Reds (leading)")).toBeVisible();
 
     // A Manual Close warning can be cancelled without changing the leader, then
     // finalizes exactly one Sale.
+    const highestCountdown = await watchCountdown(page);
     await page.getByRole("button", { name: "Start 3-second close" }).click();
     await expect(page.getByText(/Closing in/).first()).toBeVisible();
+    // The first frame must already count from now, not from when the console
+    // was opened. The margin covers the estimate of the server's clock.
+    expect(await highestCountdown()).toBeGreaterThan(0);
+    expect(await highestCountdown()).toBeLessThan(4);
     await page.getByRole("button", { name: "Cancel warning" }).click();
     await expect(page.getByText(/Closing in/)).toHaveCount(0);
 
