@@ -218,11 +218,24 @@ mockup.
 
 `<LiveConsole>` is the primary surface. It hosts:
 
-- Live header: state, close mode, connection, Tier progress and sound.
-- The Active Player module with starting, current and next price.
-- "Your Team" for a Representative, with the `bid` key at `size="xl"`, or
-  "Organizer controls" for the Organizer.
-- The bid stream and the Team rosters. The leading row is tinted yellow.
+- **Header**: the Auction title, its state, connection, sound, and one row of
+  facts.
+- **Stage**: the Player card with the Organizer's custom fields on it. While
+  Paused a yellow "Auction paused" cover replaces the price. Between Players it
+  is the last Sale in the winning Team's colour.
+- **Player draw**: a wheel that turns under a pointer fixed to its hub. The
+  server has already chosen; the wheel only reveals. Every console sees it, it
+  can be skipped, and reduced motion goes straight to the Player.
+- **Closing calls**: going once, going twice, Sold or Unsold.
+- **Bid keys** for a Representative: the exact next Bid, three jumps that print
+  their final amount, and a field for any other amount. When bidding is closed
+  to the Team, the main key becomes the reason.
+- **Organizer deck**: Close, Pause, Return and Random never change position.
+- **Bids**: a conversation. Rivals sit left and your Team right, each bubble
+  tinted with its Team's colour. The leading Bid is solid and larger, with a
+  yellow "Leading" tag.
+- **Teams** and **Players**: colour boards. Any Player opens their details.
+  Players also has the sortable table.
 
 ### 3.5 Completed Auction (`/auctions/[id]/results`)
 

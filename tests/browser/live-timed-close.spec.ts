@@ -1,7 +1,9 @@
 import { expect, test } from "./fixtures";
 
 import {
+  activePlayerCard,
   currentCountdown,
+  NEXT_BID,
   offerRandomPlayer,
   resetRunningAuctions,
   setupLiveAuction,
@@ -28,7 +30,7 @@ test("runs a database countdown to an Unsold outcome that a refresh cannot chang
     await offerRandomPlayer(page);
     await expect(page.getByText(/Timed Close in/)).toBeVisible();
     await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
 
     // A console that cannot reach the server keeps showing Finalizing instead
@@ -43,17 +45,15 @@ test("runs a database countdown to an Unsold outcome that a refresh cannot chang
     await setup.redsRepPage.evaluate(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    await expect(setup.redsRepPage.getByText("No Active Player.")).toBeVisible({
+    await expect(activePlayerCard(setup.redsRepPage)).toBeHidden({
       timeout: 30_000,
     });
-    await expect(page.getByText("No Active Player.")).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(activePlayerCard(page)).toBeHidden({ timeout: 30_000 });
 
     // Refreshing cannot change the committed outcome.
     await page.reload();
-    await expect(page.getByText("No Active Player.")).toBeVisible();
     await expect(page.getByText(/Revision \d+/).first()).toBeVisible();
+    await expect(activePlayerCard(page)).toBeHidden();
   } finally {
     await setup.dispose();
   }
@@ -73,12 +73,12 @@ test("moves the Timed Close deadline when a Bid arrives in the final seconds", a
   try {
     await offerRandomPlayer(page);
     await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
 
     // Bid inside the final five seconds, which resets the deadline.
     await waitForCountdownBelow(page, 3);
-    await setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }).click();
+    await setup.redsRepPage.getByRole("button", { name: NEXT_BID }).click();
     await expect(
       setup.redsRepPage.getByText("Your Team leads this Player."),
     ).toBeVisible({ timeout: 20_000 });
@@ -90,9 +90,7 @@ test("moves the Timed Close deadline when a Bid arrives in the final seconds", a
     expect(await currentCountdown(page)).toBeGreaterThan(3);
 
     // The Sale still resolves once that moved deadline passes.
-    await expect(page.getByText("No Active Player.")).toBeVisible({
-      timeout: 30_000,
-    });
+    await expect(activePlayerCard(page)).toBeHidden({ timeout: 30_000 });
   } finally {
     await setup.dispose();
   }

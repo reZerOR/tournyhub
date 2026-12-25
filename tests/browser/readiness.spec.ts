@@ -9,7 +9,14 @@ import {
   signIn,
   uniqueEmail,
 } from "./helpers";
-import { resetRunningAuctions, watchCountdown } from "./live-helpers";
+import {
+  activePlayerCard,
+  leadingTeam,
+  NEXT_BID,
+  offerRandomPlayer,
+  resetRunningAuctions,
+  watchCountdown,
+} from "./live-helpers";
 
 test.beforeEach(resetRunningAuctions);
 // Leave the service clean: the beta allows only one Live Auction, and a spec
@@ -83,22 +90,21 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await expect(page).toHaveURL(/\/live$/);
 
     // The Organizer offers the next Player.
-    await page.getByRole("button", { name: "Random Player" }).click();
-    await expect(page.getByText("No Active Player.")).toBeHidden();
+    await offerRandomPlayer(page);
 
     // A Team Representative sees the committed Player and submits the exact Bid.
     const repPage = await firstRepContext.newPage();
     await repPage.goto("/app");
     await repPage.getByRole("link", { name: "Open Startable Auction" }).click();
     await expect(repPage).toHaveURL(/\/live$/);
-    await repPage.getByRole("button", { name: /^Bid \d+$/ }).click();
+    await repPage.getByRole("button", { name: NEXT_BID }).click();
     await expect(
       repPage.getByText("Your Team leads this Player."),
     ).toBeVisible();
 
     // The Organizer's console picks up the committed Bid and its new revision
     // before closing, exactly as a real Organizer would see the leader change.
-    await expect(page.getByText("Leading: Reds (leading)")).toBeVisible();
+    await expect(leadingTeam(page, "Reds")).toBeVisible();
 
     // A Manual Close warning can be cancelled without changing the leader, then
     // finalizes exactly one Sale.
@@ -113,9 +119,7 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await expect(page.getByText(/Closing in/)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Start 3-second close" }).click();
-    await expect(page.getByText("No Active Player.")).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(activePlayerCard(page)).toBeHidden({ timeout: 15_000 });
   } finally {
     await firstRepContext.close();
     await secondRepContext.close();

@@ -94,11 +94,11 @@ Readiness errors are grouped by Teams, Players, Rules, Tiers, invitations, and f
 
 ## Live Auction flow
 
-Only one Player is active at a time. Within the Active Tier, the Organizer may choose the next Player or use Random Selection. A randomly selected Player is immediately visible and cannot be redrawn without returning them to the queue with a recorded reason.
+Only one Player is active at a time. Within the Active Tier, the Organizer may choose the next Player or use Random Selection. A randomly selected Player is chosen and committed by the server, then revealed to every participant by a short wheel that anyone may skip, and cannot be redrawn without returning them to the queue with a recorded reason.
 
 A Team Representative sees the Active Player, current price, leading Team, close state, exact next-price Bid button, remaining Budget, legal spending reserve, Roster capacity, Tier capacity, connection status, and Bid acknowledgement state.
 
-The Organizer and Team Representatives can browse a read-only Player directory while Live or Paused. It includes every Tier, including unopened Tiers, and supports combined Player-name search and Tier/status/Team filters, sortable columns, resettable filters, and configurable pagination. TanStack Table manages filtering, sorting, and pagination; shadcn Select provides the dropdown controls. Each Player shows their current status, acquired Team, and Sale price when assigned. Waiting Players, active bidding, the Unsold Pool, Final Unsold, Forced Assignments, and preassigned Player Representatives remain distinct. Counts distinguish Sales, representatives, and remaining Players. The directory updates with the authorized live snapshot, preserves browsing choices across updates, flags stale state during reconnection, and never includes phone numbers or custom fields. Mobile cards use the same filtered and sorted rows. Dropdown keyboard navigation never triggers Auction shortcuts.
+The Organizer and Team Representatives can browse a read-only Player directory while Live or Paused. It includes every Tier, including unopened Tiers, and opens as a board coloured by Team where any Player opens their details. A table view supports combined Player-name search and Tier/status/Team filters, sortable columns, resettable filters, and configurable pagination. TanStack Table manages filtering, sorting, and pagination; shadcn Select provides the dropdown controls. Each Player shows their current status, acquired Team, and Sale price when assigned. Waiting Players, active bidding, the Unsold Pool, Final Unsold, Forced Assignments, and preassigned Player Representatives remain distinct. Counts distinguish Sales, representatives, and remaining Players. The directory updates with the authorized live snapshot, preserves browsing choices across updates, flags stale state during reconnection, and never includes phone numbers or custom fields. Mobile cards use the same filtered and sorted rows. Dropdown keyboard navigation never triggers Auction shortcuts.
 
 A submitted Bid is not shown as accepted until PostgreSQL commits it. The first valid request received by the server wins a simultaneous price. A Team cannot bid after reaching a total or Tier maximum. A Bid is also invalid if winning would leave insufficient Credits or remaining Players for the Team's cheapest Legal Completion.
 
@@ -163,7 +163,7 @@ The application uses a permanent dark appearance, responsive desktop and mobile 
 
 Live prices, Budgets, timers, and counts use tabular numerals. Bid submission is one action with no confirmation dialog. The button displays the exact next price, becomes pending during submission, and reports the authoritative result.
 
-Live sounds are opt-in and begin muted. Motion is restrained, interruptible, and disabled or reduced by User preference. No confetti or casino imagery appears.
+Live sounds are opt-in and begin muted. Motion is restrained, interruptible, and disabled or reduced by User preference. The Player draw is the one theatrical moment: under Timed Close it takes at most an eighth of the countdown, and a Bid or a pause ends it. No confetti or casino imagery appears.
 
 The Organizer has visible controls and keyboard shortcuts for pause, resume, closing, cancelling close, marking unsold, and choosing the next Player. Shortcuts do not fire while typing.
 

@@ -1,7 +1,10 @@
 import { expect, test } from "./fixtures";
 
 import {
+  activePlayerCard,
+  NEXT_BID,
   offerRandomPlayer,
+  pausedCover,
   resetRunningAuctions,
   setupLiveAuction,
 } from "./live-helpers";
@@ -22,50 +25,40 @@ test("pauses and resumes a Live Auction without losing the Active Player", async
 
   try {
     await offerRandomPlayer(page);
+    await expect(activePlayerCard(page)).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 2, name: "Live Auction" }),
-    ).toBeVisible();
-    await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
+    await expect(pausedCover(page)).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 2, name: "Paused" }),
-    ).toBeVisible();
-    await expect(
-      page.getByText("The Auction is paused. Bidding is suspended.", {
-        exact: true,
-      }),
+      page.getByText("The Active Player and the leading Bid are held."),
     ).toBeVisible();
 
     // The Representative console refuses Bids while the Auction is Paused, and
-    // still shows the same Active Player.
-    await expect(setup.redsRepPage.getByText(/Lifecycle:/)).toContainText(
-      "paused",
-      { timeout: 20_000 },
-    );
+    // still holds the same Active Player.
+    await expect(pausedCover(setup.redsRepPage)).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(
-      setup.redsRepPage.getByText(
-        "Bidding is suspended while the Auction is Paused.",
-      ),
-    ).toBeVisible();
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
+    ).toHaveCount(0);
+    await expect(
+      setup.redsRepPage.getByLabel("Your own amount"),
+    ).toBeDisabled();
 
     await page.getByRole("button", { name: "Resume Auction" }).click();
+    await expect(activePlayerCard(page)).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 2, name: "Live Auction" }),
-    ).toBeVisible();
-    await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
 
     // Repeated pause and resume keep one Active Player.
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Paused" }),
-    ).toBeVisible();
+    await expect(pausedCover(page)).toBeVisible();
     await page.getByRole("button", { name: "Resume Auction" }).click();
-    await expect(page.getByText("No Active Player.")).toBeHidden();
+    await expect(activePlayerCard(page)).toBeVisible();
   } finally {
     await setup.dispose();
   }
@@ -83,7 +76,7 @@ test("keeps the Representative's controls steady across routine polls", async ({
   try {
     await offerRandomPlayer(page);
     const bidButton = setup.redsRepPage.getByRole("button", {
-      name: /^Bid \d+$/,
+      name: NEXT_BID,
     });
     await expect(bidButton).toBeVisible({ timeout: 20_000 });
 
@@ -127,24 +120,21 @@ test("shows connection health, disables controls offline, and replaces state on 
   try {
     await offerRandomPlayer(page);
     await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(setup.redsRepPage.getByText("Connection:")).toBeVisible();
-    await expect(setup.redsRepPage.getByText("Controls:")).toContainText(
-      "Ready",
-    );
+    await expect(setup.redsRepPage.getByText("Connected")).toBeVisible();
 
     // Losing the connection makes the console stale, which disables bidding.
     await setup.redsRepPage.context().setOffline(true);
     await expect(
-      setup.redsRepPage.getByText("Connection: Reconnecting…"),
+      setup.redsRepPage.getByText("Reconnecting…", { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       setup.redsRepPage.getByText("Reconnecting before bidding is available…"),
     ).toBeVisible();
-    await expect(setup.redsRepPage.getByText("Controls:")).toContainText(
-      "Unavailable",
-    );
+    await expect(
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
+    ).toHaveCount(0);
 
     // Coming back fetches a fresh authorized snapshot before controls return.
     await setup.redsRepPage.context().setOffline(false);
@@ -152,7 +142,7 @@ test("shows connection health, disables controls offline, and replaces state on 
       window.dispatchEvent(new Event("focus"));
     });
     await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 30_000 });
 
     // The Organizer pauses twice, so the Representative missed revisions and

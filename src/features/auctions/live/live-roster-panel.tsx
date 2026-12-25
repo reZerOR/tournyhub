@@ -1,171 +1,149 @@
 "use client";
 
 import { memo } from "react";
-import { Crown, Users } from "lucide-react";
-import { cn } from "cn";
+import { Crown } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import type {
-  LivePlayerDetails,
   LiveRepresentative,
-  LiveRosterPlayer,
   LiveSale,
   LiveTeamPublicState,
 } from "@/domain/live";
-import { loadLivePlayerDetailsAction } from "./live-actions";
-import { getTeamColor, teamMonogramStyle } from "./live-theme";
+import { Credits, LiveModule, LiveModuleHead, teamLabel } from "./live-parts";
+import { formatCredits, getTeamColor, teamMonogramStyle } from "./live-theme";
+
+/** Open places drawn one by one before they are summed into a single tile. */
+const MOST_OPEN_TILES = 8;
+
+const SOURCE_LABELS: Partial<Record<LiveSale["source"], string>> = {
+  direct: "Direct",
+  forced: "Forced",
+};
 
 interface LiveRosterPanelProps {
-  auctionId: string;
-  currentBid: null | { amount: number; teamId: string };
-  onPlayerDetails: (details: LivePlayerDetails) => void;
+  maxRoster: number;
+  onPlayer: (playerEntryId: string) => void;
   openSales: LiveSale[];
   representatives: LiveRepresentative[];
   teams: LiveTeamPublicState[];
   youTeamId: null | string;
 }
 
+/** Every Roster side by side, with the places each Team still has open. */
 export const LiveRosterPanel = memo(function LiveRosterPanel({
-  auctionId,
-  currentBid,
-  onPlayerDetails,
+  maxRoster,
+  onPlayer,
   openSales,
   representatives,
   teams,
   youTeamId,
 }: LiveRosterPanelProps) {
   return (
-    <div className="flex flex-col gap-4 lg:col-span-12 xl:col-span-3">
-      <Card className="border-border/80 bg-card">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle
-              aria-level={2}
-              role="heading"
-              className="flex items-center gap-2 text-lg font-bold"
-            >
-              <Users className="size-4 text-neon" />
-              Teams
-            </CardTitle>
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {teams.length} teams
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <ul className="flex flex-col gap-3">
-            {teams.map((team) => {
-              const color = getTeamColor(team);
-              const isLeader = team.id === currentBid?.teamId;
-              const isYourTeam = team.id === youTeamId;
-              const players: LiveRosterPlayer[] = [
-                ...representatives
-                  .filter((rep) => rep.teamId === team.id)
-                  .map((rep) => ({
-                    amount: 0,
-                    id: rep.id,
-                    isRepresentative: true,
-                    name: rep.displayName,
-                    source: "preassigned" as const,
-                    tierId: rep.tierId,
-                  })),
-                ...openSales
-                  .filter((sale) => sale.teamId === team.id)
-                  .map((sale) => ({
-                    amount: sale.amount,
-                    id: sale.playerEntryId,
-                    isRepresentative: false,
-                    name: sale.playerDisplayName,
-                    source: sale.source,
-                    tierId: sale.tierId,
-                  })),
-              ];
-
-              return (
-                <li
-                  key={team.id}
-                  className={cn(
-                    "flex flex-col gap-2 rounded-xl border p-3 transition-all",
-                    isLeader
-                      ? "border-border bg-warning/25"
-                      : isYourTeam
-                        ? "border-border bg-key"
-                        : "border-border bg-white/35",
-                  )}
-                  style={{
-                    borderLeftColor: color,
-                    borderLeftWidth: "4px",
-                  }}
+    <LiveModule>
+      <LiveModuleHead title="Teams">
+        {teams.length} Teams, {maxRoster} places each
+      </LiveModuleHead>
+      <div
+        aria-label="Team Rosters"
+        className="overflow-x-auto px-3 pb-3"
+        role="region"
+        tabIndex={0}
+      >
+        <ul className="grid auto-cols-[minmax(9.25rem,1fr)] grid-flow-col gap-1.5">
+          {teams.map((team) => {
+            const color = getTeamColor(team);
+            const players = [
+              ...representatives
+                .filter((rep) => rep.teamId === team.id)
+                .map((rep) => ({
+                  amount: null,
+                  id: rep.id,
+                  name: rep.displayName,
+                  source: null,
+                })),
+              ...openSales
+                .filter((sale) => sale.teamId === team.id)
+                .map((sale) => ({
+                  amount: sale.amount,
+                  id: sale.playerEntryId,
+                  name: sale.playerDisplayName,
+                  source: SOURCE_LABELS[sale.source] ?? null,
+                })),
+            ];
+            const open = Math.max(0, maxRoster - players.length);
+            return (
+              <li
+                aria-label={teamLabel(team)}
+                className="flex min-w-0 flex-col gap-1.5"
+                key={team.id}
+              >
+                <div
+                  className="flex flex-col rounded-lg px-2.5 py-2"
+                  style={teamMonogramStyle(color)}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold"
-                        style={teamMonogramStyle(color)}
-                      >
-                        {(team.name ?? "T").charAt(0).toUpperCase()}
-                      </span>
-                      <span className="truncate text-xs font-semibold">
-                        {team.name ?? "Unnamed"}
-                        {team.isLeader ? " (leading)" : ""}
-                      </span>
-                    </div>
-
-                    {team.isLeader && (
-                      <Crown
-                        aria-hidden
-                        className="size-3.5 shrink-0 text-success"
-                      />
+                  <span className="flex min-h-5 items-center justify-between gap-1 text-xs font-semibold">
+                    <span className="truncate">{teamLabel(team)}</span>
+                    {team.isLeader ? (
+                      <Badge variant="neon">
+                        <Crown aria-hidden /> Leading
+                      </Badge>
+                    ) : (
+                      team.id === youTeamId && <span>You</span>
                     )}
-                  </div>
-
-                  {/* Text exact match for test: "Roster X · Spent Y · Remaining Z" */}
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Roster {team.rosterCount} · Spent {team.spentCredits} ·
-                    Remaining {team.remainingBudget}
                   </span>
-
-                  {/* Visual Acquired Players Chips (User Request #4) */}
-                  {players.length > 0 && (
-                    <div className="flex flex-wrap gap-1 border-t border-border/40 pt-1">
-                      {players.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={async () => {
-                            const details = await loadLivePlayerDetailsAction(
-                              auctionId,
-                              p.id,
-                            );
-                            if (details) onPlayerDetails(details);
-                          }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] bg-white/60 px-1.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-white"
-                          title="Click to view player details"
-                        >
-                          <span
-                            className="size-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: color }}
-                          />
-                          <span className="max-w-[100px] truncate">
-                            {p.name}
-                          </span>
-                          {p.amount > 0 ? (
-                            <span className="font-mono text-muted-foreground">
-                              {p.amount}cr
-                            </span>
+                  <Credits
+                    className="text-lg leading-snug font-semibold"
+                    value={team.remainingBudget}
+                  />
+                  <span className="text-xs tabular-nums">
+                    Spent {formatCredits(team.spentCredits)}, Roster{" "}
+                    {team.rosterCount}
+                  </span>
+                </div>
+                <ul className="flex flex-col gap-1">
+                  {players.map((player) => (
+                    <li key={player.id}>
+                      <button
+                        className="flex min-h-10 w-full cursor-pointer flex-col justify-center rounded-[6px] bg-white/60 px-2.5 py-1 text-left leading-tight transition-colors hover:bg-white"
+                        onClick={() => onPlayer(player.id)}
+                        type="button"
+                      >
+                        <span className="max-w-full truncate text-xs font-medium">
+                          {player.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {player.amount === null ? (
+                            "Representative"
                           ) : (
-                            <span className="text-xs text-primary">Rep</span>
+                            <>
+                              <Credits value={player.amount} />
+                              {player.source && `, ${player.source}`}
+                            </>
                           )}
-                        </button>
-                      ))}
-                    </div>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  {open > MOST_OPEN_TILES ? (
+                    <li className="flex h-10 items-center rounded-[6px] bg-foreground/5 px-2.5 text-xs text-muted-foreground tabular-nums">
+                      {open} places open
+                    </li>
+                  ) : (
+                    Array.from({ length: open }, (_, index) => (
+                      <li
+                        className="h-10 rounded-[6px] bg-foreground/5"
+                        key={index}
+                      >
+                        <span className="sr-only">Open place</span>
+                      </li>
+                    ))
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </LiveModule>
   );
 });

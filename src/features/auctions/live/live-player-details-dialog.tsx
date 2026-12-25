@@ -1,33 +1,24 @@
 "use client";
 
-import {
-  Coins,
-  Crown,
-  Hash,
-  Layers,
-  Shield,
-  Sparkles,
-  Tag,
-  User,
-} from "lucide-react";
+import { XIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { LiveCustomFieldValue, LivePlayerDetails } from "@/domain/live";
-import { formatCredits, teamMonogramStyle } from "./live-theme";
-
-interface LivePlayerDetailsDialogProps {
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
-  player: LivePlayerDetails | null;
-}
+import { Skeleton } from "@/components/ui/skeleton";
+import type {
+  LivePlayerDetails,
+  LivePlayerSummary,
+  LiveTeamPublicState,
+} from "@/domain/live";
+import { Credits, INK, PlayerStatusBadge, teamLabel } from "./live-parts";
+import { getTeamColor, teamMonogramStyle } from "./live-theme";
 
 /**
  * Splits comma-separated custom field values into clean, distinct badge items.
@@ -59,180 +50,153 @@ function isMobileField(label: string): boolean {
   );
 }
 
+/**
+ * One Player's profile. The name, status, Team and price come from the live
+ * snapshot, so they show at once and stay current; the custom fields load.
+ */
 export function LivePlayerDetailsDialog({
-  onOpenChange,
-  open,
+  details,
+  failed,
+  fallbackStartingPrice,
+  onClose,
+  onRetry,
   player,
-}: LivePlayerDetailsDialogProps) {
+  team,
+  tierLabel,
+}: {
+  /** Null while the Player's fields load. */
+  details: LivePlayerDetails | null;
+  failed: boolean;
+  /** The Auction-wide Starting Price, when no Tier or override sets one. */
+  fallbackStartingPrice: null | number;
+  onClose: () => void;
+  onRetry: () => void;
+  player: LivePlayerSummary | null;
+  team: LiveTeamPublicState | undefined;
+  tierLabel: null | string;
+}) {
   if (!player) return null;
-
-  // Filter out any custom fields containing mobile or phone numbers
-  const safeCustomFields: LiveCustomFieldValue[] = (
-    player.customFields ?? []
-  ).filter((field) => !isMobileField(field.label));
+  const sold = player.amount !== null && player.status !== "preassigned";
+  const fields = [
+    ...(details?.externalPlayerId
+      ? [{ label: "Player ID", value: details.externalPlayerId }]
+      : []),
+    ...(details?.customFields ?? []).filter(
+      (field) => !isMobileField(field.label),
+    ),
+  ];
+  const subtitle = [details?.role, tierLabel].filter(Boolean).join(", ");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-full max-w-md overflow-hidden rounded-[14px] p-0">
-        {/* Header Hero Banner with Accent Glow */}
-        <div className="relative border-b border-border/50 p-6 pr-12 pb-4">
-          <div className="flex min-w-0 items-center gap-3.5">
-            {/* Player Avatar Initial with Team/Neon Accent */}
-            <div
-              className="flex size-12 shrink-0 items-center justify-center rounded-[10px] text-xl font-bold transition-all"
-              style={teamMonogramStyle(player.teamColor ?? "#232220")}
+    <Dialog onOpenChange={(open) => !open && onClose()} open>
+      <DialogContent
+        className="max-w-md gap-0 overflow-hidden p-0 sm:max-w-md"
+        showCloseButton={false}
+      >
+        <div
+          className="flex min-h-36 flex-col justify-between gap-5 p-5"
+          style={teamMonogramStyle(team ? getTeamColor(team) : INK)}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <PlayerStatusBadge status={player.status} />
+            <DialogClose
+              render={
+                <Button
+                  aria-label="Close details"
+                  className="-mr-1.5 text-current hover:text-current"
+                  size="icon"
+                  variant="ghost"
+                />
+              }
             >
-              {player.displayName.charAt(0).toUpperCase()}
-            </div>
-
+              <XIcon />
+            </DialogClose>
+          </div>
+          <div className="flex items-end justify-between gap-4">
             <div className="flex min-w-0 flex-col">
-              <DialogHeader className="gap-0.5 text-left">
-                <DialogTitle className="truncate text-lg font-semibold tracking-tight text-foreground">
-                  {player.displayName}
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
-                  Player Profile & Bidding Attributes
-                </DialogDescription>
-              </DialogHeader>
-
-              {/* Primary Badges Strip */}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {player.tierLabel && (
-                  <Badge variant="outline" className="text-xs font-bold">
-                    <Layers className="mr-0.5 size-2.5" />
-                    {player.tierLabel}
-                  </Badge>
-                )}
-                {player.role && (
-                  <Badge variant="secondary" className="text-xs font-medium">
-                    <Tag className="mr-0.5 size-2.5" />
-                    {player.role}
-                  </Badge>
-                )}
-                {player.isRepresentative && (
-                  <Badge
-                    variant="outline"
-                    className="text-xs font-semibold text-primary"
-                  >
-                    <Crown className="mr-0.5 size-2.5 text-primary" />
-                    Team Rep
-                  </Badge>
-                )}
-                {player.teamName && (
-                  <Badge variant="outline" className="text-xs font-semibold">
-                    <Shield className="mr-0.5 size-2.5" />
-                    {player.teamName}
-                  </Badge>
-                )}
-              </div>
+              <DialogTitle className="text-3xl leading-tight font-semibold tracking-tight break-words">
+                {player.displayName}
+              </DialogTitle>
+              <DialogDescription className="min-h-5 text-sm text-current">
+                {subtitle}
+              </DialogDescription>
             </div>
+            {sold && (
+              <Credits
+                className="shrink-0 text-3xl leading-tight font-semibold tracking-tight"
+                value={player.amount}
+              />
+            )}
           </div>
         </div>
-
-        {/* Scrollable Content Body */}
-        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto p-6 pt-4">
-          {/* Key Player Specs Grid */}
-          <div className="grid grid-cols-2 gap-2.5">
-            {player.startingPrice !== null && (
-              <div className="flex flex-col gap-1 rounded-xl border border-border/60 bg-muted/20 p-3">
-                <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
-                  <Coins className="size-3 text-muted-foreground" /> Starting
-                  Price
-                </span>
-                <span className="font-mono text-base font-bold text-foreground tabular-nums">
-                  {formatCredits(player.startingPrice)} cr
-                </span>
-              </div>
-            )}
-
-            {player.externalPlayerId ? (
-              <div className="flex flex-col gap-1 rounded-xl border border-border/60 bg-muted/20 p-3">
-                <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
-                  <Hash className="size-3 text-muted-foreground" /> In-Game /
-                  External ID
-                </span>
-                <span className="truncate font-mono text-sm font-semibold text-foreground">
-                  {player.externalPlayerId}
-                </span>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1 rounded-xl border border-border/60 bg-muted/20 p-3">
-                <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
-                  <User className="size-3 text-muted-foreground" /> Role
-                </span>
-                <span className="text-sm font-semibold text-foreground">
-                  {player.role ?? "General Player"}
-                </span>
-              </div>
-            )}
+        <dl className="grid max-h-[50vh] grid-cols-2 gap-x-6 gap-y-4 overflow-y-auto p-5">
+          <div className="flex min-w-0 flex-col">
+            <dt className="text-xs text-muted-foreground">Team</dt>
+            <dd className="font-medium break-words">
+              {team ? teamLabel(team) : "None yet"}
+            </dd>
           </div>
-
-          {/* Custom Fields Section (with Comma-Separated Values Rendered as Badges) */}
-          <div className="flex flex-col gap-3 border-t border-border/50 pt-4">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-              <Sparkles className="size-3.5 text-neon" />
-              <span>Attributes & Custom Fields</span>
+          <div className="flex min-w-0 flex-col">
+            <dt className="text-xs text-muted-foreground">Starting Price</dt>
+            <dd className="font-medium">
+              {details ? (
+                <Credits
+                  value={details.startingPrice ?? fallbackStartingPrice}
+                />
+              ) : failed ? (
+                "Not loaded"
+              ) : (
+                <Skeleton className="mt-1 h-4 w-16" />
+              )}
+            </dd>
+          </div>
+          {!details && !failed && (
+            <>
+              <Skeleton className="h-9" />
+              <Skeleton className="h-9" />
+            </>
+          )}
+          {failed && (
+            <div className="col-span-2 flex items-center justify-between gap-3 rounded-[10px] bg-destructive/10 px-3 py-2 text-destructive">
+              <span>The Player&apos;s other details did not load.</span>
+              <Button onClick={onRetry} size="sm" variant="outline">
+                Load again
+              </Button>
             </div>
-
-            {safeCustomFields.length === 0 ? (
-              <p className="py-2 text-xs text-muted-foreground italic">
-                No additional custom attributes specified for this player.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {safeCustomFields.map((field, index) => {
-                  const values = parseCustomFieldValues(field.value);
-                  const isMultiBadge =
-                    values.length > 1 || field.value.includes(",");
-
-                  return (
-                    <div
-                      key={field.id ?? index}
-                      className="flex flex-col gap-1.5 rounded-xl border border-border/50 bg-muted/15 p-3 transition-colors"
-                    >
-                      <span className="text-xs font-bold text-muted-foreground">
-                        {field.label}
-                      </span>
-
-                      {/* If comma-separated value, show values as badges */}
-                      {isMultiBadge ? (
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {values.map((item, valIdx) => (
-                            <Badge
-                              key={valIdx}
-                              variant="secondary"
-                              className="rounded-lg border border-border/60 bg-muted/60 px-2.5 py-1 text-xs font-semibold tracking-tight text-foreground shadow-2xs hover:bg-muted"
-                            >
-                              {item}
-                            </Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="pt-0.5">
-                          <span className="inline-flex items-center rounded-lg border border-border/50 bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground">
-                            {field.value}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+          )}
+          {fields.map((field, index) => {
+            const values = parseCustomFieldValues(field.value);
+            return (
+              <div
+                className={
+                  values.length > 1
+                    ? "col-span-2 flex flex-col gap-1"
+                    : "flex min-w-0 flex-col"
+                }
+                key={`${field.label}-${index}`}
+              >
+                <dt className="text-xs text-muted-foreground">{field.label}</dt>
+                <dd className="font-medium break-words">
+                  {values.length > 1 ? (
+                    <span className="flex flex-wrap gap-1.5">
+                      {values.map((value, position) => (
+                        <Badge
+                          className="h-6 px-2"
+                          key={`${value}-${position}`}
+                          variant="secondary"
+                        >
+                          {value}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    field.value
+                  )}
+                </dd>
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end border-t border-border/50 bg-muted/20 px-6 py-3">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="rounded-xl px-4 text-xs font-semibold"
-          >
-            Close
-          </Button>
-        </div>
+            );
+          })}
+        </dl>
       </DialogContent>
     </Dialog>
   );

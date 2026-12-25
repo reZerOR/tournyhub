@@ -1,8 +1,11 @@
 import { expect, test } from "./fixtures";
 
 import {
+  activePlayerCard,
+  leadingTeam,
+  NEXT_BID,
   offerRandomPlayer,
-  openCorrections,
+  pausedCover,
   resetRunningAuctions,
   setupLiveAuction,
 } from "./live-helpers";
@@ -25,46 +28,37 @@ test("cancels the highest Bid while Paused and restores the preceding leader", a
     await offerRandomPlayer(page);
 
     await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
-    await setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }).click();
-    await expect(page.getByText("Leading: Reds (leading)")).toBeVisible({
+    await setup.redsRepPage.getByRole("button", { name: NEXT_BID }).click();
+    await expect(leadingTeam(page, "Reds")).toBeVisible({
       timeout: 20_000,
     });
 
     await expect(
-      setup.bluesRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.bluesRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
-    await setup.bluesRepPage.getByRole("button", { name: /^Bid \d+$/ }).click();
-    await expect(page.getByText("Leading: Blues (leading)")).toBeVisible({
+    await setup.bluesRepPage.getByRole("button", { name: NEXT_BID }).click();
+    await expect(leadingTeam(page, "Blues")).toBeVisible({
       timeout: 20_000,
     });
 
     // Corrections are only available while Paused.
-    await page
-      .getByRole("button", { name: /Organizer Administration & Controls/ })
-      .click();
-    await expect(
-      page.getByRole("button", { name: "Corrections & Reversals" }),
-    ).toBeHidden();
-    await page
-      .getByRole("button", { name: /Organizer Administration & Controls/ })
-      .click();
+    const cancelBid = page.getByRole("button", { name: "Cancel Bid" });
+    await expect(cancelBid).toBeDisabled();
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Paused" }),
-    ).toBeVisible();
+    await expect(pausedCover(page)).toBeVisible();
 
-    await openCorrections(page);
-    await page.getByLabel("Correction Reason").fill("Wrong amount");
+    await cancelBid.click();
+    await page.getByLabel(/^Why cancel the Bid/).fill("Wrong amount");
     await page.getByRole("button", { name: "Cancel Highest Bid" }).click();
 
     await expect(page.getByText("Highest Bid cancelled.")).toBeVisible();
     // The preceding valid Bid is the leader again.
-    await expect(page.getByText("Leading: Reds (leading)")).toBeVisible({
+    await expect(leadingTeam(page, "Reds")).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByText("Leading: Blues (leading)")).toBeHidden();
+    await expect(leadingTeam(page, "Blues")).toBeHidden();
   } finally {
     await setup.dispose();
   }
@@ -82,38 +76,33 @@ test("reverses a completed Sale while Paused and returns the Player to the Unsol
   try {
     await offerRandomPlayer(page);
     await expect(
-      setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 20_000 });
-    await setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }).click();
-    await expect(page.getByText("Leading: Reds (leading)")).toBeVisible({
+    await setup.redsRepPage.getByRole("button", { name: NEXT_BID }).click();
+    await expect(leadingTeam(page, "Reds")).toBeVisible({
       timeout: 20_000,
     });
 
     // Close the Player so the Sale commits.
     await page.getByRole("button", { name: "Start 3-second close" }).click();
-    await expect(page.getByText("No Active Player.")).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(page.getByText(/Roster 2 · Spent 10/)).toBeVisible();
+    await expect(activePlayerCard(page)).toBeHidden({ timeout: 20_000 });
+    const redsRow = page
+      .getByRole("region", { name: "Team Rosters" })
+      .getByRole("listitem", { exact: true, name: "Reds" });
+    await expect(redsRow).toContainText("Spent 10, Roster 2");
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Paused" }),
-    ).toBeVisible();
+    await expect(pausedCover(page)).toBeVisible();
 
-    await openCorrections(page);
-    await page.getByLabel("Correction Reason").fill("Wrong Team won");
-    await page.getByRole("combobox", { name: "Sale to Reverse" }).click();
-    await page.getByRole("option").first().click();
+    await page.getByRole("button", { name: /^Reverse / }).click();
+    await page.getByLabel(/^Why reverse /).fill("Wrong Team won");
     await page.getByRole("button", { name: "Reverse Sale" }).click();
 
     await expect(page.getByText("Sale reversed.")).toBeVisible();
     // The refund and the removed Roster entry are visible to every participant.
-    const redsRow = page.locator("li").filter({ hasText: "Reds" });
-    await expect(redsRow.getByText(/Roster 1 · Spent 0/)).toBeVisible({
+    await expect(redsRow).toContainText("Spent 0, Roster 1", {
       timeout: 20_000,
     });
-    await expect(redsRow.getByText(/Roster 2 · Spent 10/)).toBeHidden();
   } finally {
     await setup.dispose();
   }

@@ -2,17 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Crown,
-  Gavel,
-  Pause,
-  Play,
-  RotateCcw,
-  Shuffle,
-  Trophy,
-  User,
-} from "lucide-react";
-import { cn } from "cn";
+import { Shuffle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +13,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -33,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { minimumRosterReserve } from "@/domain/live";
 import type {
   LiveBidItem,
   LivePlayerDetails,
@@ -58,6 +48,7 @@ import {
   directSaleAction,
   finalizeAction,
   loadEligiblePlayersAction,
+  loadLivePlayerDetailsAction,
   pauseAction,
   placeBidAction,
   requestMatchingAction,
@@ -69,15 +60,32 @@ import {
   startUnsoldRoundAction,
   type LiveActionPayload,
 } from "@/features/auctions/live/live-actions";
-import { LiveBiddingChat } from "./live-bidding-chat";
 import { acceptLiveSnapshot } from "./accept-live-snapshot";
-import { LiveCountdown } from "./live-countdown";
+import { LiveBidKeys, type BidBlock } from "./live-bid-keys";
+import { LiveBiddingChat } from "./live-bidding-chat";
+import { LiveClosingCalls } from "./live-closing-calls";
+import {
+  DRAW_HOLD_MS,
+  drawCandidates,
+  drawFor,
+  hideDrawnPlayer,
+  type LiveDraw,
+} from "./live-draw";
+import { LiveDrawWheel } from "./live-draw-wheel";
 import { LiveHeaderBar } from "./live-header-bar";
-import { LiveOrganizerTools } from "./live-organizer-tools";
+import { LiveHandover, LiveOrganizerDeck } from "./live-organizer-deck";
+import {
+  LiveOrganizerTools,
+  LiveRejectedBids,
+  LiveTierSteps,
+  type DirectSaleInput,
+} from "./live-organizer-tools";
+import { LivePlayerBoard } from "./live-player-board";
 import { LivePlayerDetailsDialog } from "./live-player-details-dialog";
-import { LivePlayersPanel } from "./live-players-panel";
 import { LiveRosterPanel } from "./live-roster-panel";
-import { formatCredits, getTeamColor, teamMonogramStyle } from "./live-theme";
+import { playLiveSound, type LiveTone } from "./live-sound";
+import { LivePausedStage, LivePlayerStage, LiveSoldStage } from "./live-stage";
+import { LiveTeamBudget } from "./live-team-budget";
 import { useLiveSync } from "./use-live-sync";
 
 /**
@@ -99,16 +107,23 @@ const REPRESENTATIVE_WAKE_GRACE_MS = 10_000;
 /** The Bid feed renders only its tail; the per-lot list is unbounded. */
 const BID_FEED_LIMIT = 50;
 
+function wasAccepted(payload: LiveActionPayload | null): boolean {
+  const status = payload?.outcome.status;
+  return status === "accepted" || status === "replayed";
+}
+
 export function LiveConsole({
   auctionId,
   initialSnapshot,
   initialSoundEnabled,
   role,
+  title,
 }: {
   auctionId: string;
   initialSnapshot: LiveSnapshot;
   initialSoundEnabled: boolean;
   role: "organizer" | "representative";
+  title: string;
 }) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [eligible, setEligible] = useState<
@@ -122,15 +137,15 @@ export function LiveConsole({
   >(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [returnReason, setReturnReason] = useState("");
-  const [correctionReason, setCorrectionReason] = useState("");
-  const [saleIdToReverse, setSaleIdToReverse] = useState("");
-  const [directSalePlayerId, setDirectSalePlayerId] = useState("");
-  const [directSaleTeamId, setDirectSaleTeamId] = useState("");
-  const [directSaleAmount, setDirectSaleAmount] = useState(0);
-  const [detailsPlayer, setDetailsPlayer] = useState<LivePlayerDetails | null>(
+  const [returning, setReturning] = useState(false);
+  const [openPlayerId, setOpenPlayerId] = useState<null | string>(null);
+  const [playerDetails, setPlayerDetails] = useState<LivePlayerDetails | null>(
     null,
   );
-  const [customBidAmount, setCustomBidAmount] = useState("");
+  const [detailsFailed, setDetailsFailed] = useState(false);
+  const requestedPlayer = useRef<null | string>(null);
+  /** The Random Selection the wheel is revealing, if one is being shown. */
+  const [draw, setDraw] = useState<LiveDraw | null>(null);
   const [pending, setPending] = useState(false);
   const [finished, setFinished] = useState(false);
   const [message, setMessage] = useState<null | string>(null);
@@ -150,30 +165,11 @@ export function LiveConsole({
   const [soundEnabled, setSoundEnabled] = useState(initialSoundEnabled);
   const audioContext = useRef<AudioContext | null>(null);
 
-  const playCue = useCallback(
-    (cue: LiveSoundCue) => {
-      if (!soundEnabled) return;
-      if (typeof window === "undefined") return;
-      const Context = window.AudioContext;
-      if (!Context) return;
-      audioContext.current ??= new Context();
-      const context = audioContext.current;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value =
-        cue === "sold"
-          ? 880
-          : cue === "close"
-            ? 440
-            : cue === "bid"
-              ? 660
-              : 220;
-      gain.gain.value = 0.05;
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.12);
+  const playSound = useCallback(
+    (sound: LiveSoundCue | LiveTone) => {
+      if (!soundEnabled || !window.AudioContext) return;
+      audioContext.current ??= new window.AudioContext();
+      playLiveSound(audioContext.current, sound);
     },
     [soundEnabled],
   );
@@ -191,12 +187,29 @@ export function LiveConsole({
         const cue = soundCueFor(previous, current);
         previousSnapshot.current = current;
         if (change) setAnnouncement(change);
-        if (cue) playCue(cue);
+        if (cue) playSound(cue);
+        const nextDraw = drawFor(previous, current);
+        if (
+          nextDraw &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+          setDraw(nextDraw);
         setSnapshot(current);
       });
     },
-    [playCue],
+    [playSound],
   );
+
+  // A timer rather than the animation ends the draw, because a hidden tab stops
+  // animating and its console must still open for Bids.
+  useEffect(() => {
+    if (!draw) return;
+    const timer = setTimeout(
+      () => setDraw(null),
+      draw.durationMs + DRAW_HOLD_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [draw]);
 
   // Applies a Broadcast delta to the state on screen. A false return means the
   // console could not apply it, and useLiveSync resyncs with a snapshot pull.
@@ -409,7 +422,7 @@ export function LiveConsole({
       if (action === "mark_unsold") {
         if (!active || snapshot.currentBid) return;
         if (returnReason.trim() === "") {
-          setMessage("Enter a return reason before marking the Player Unsold.");
+          setReturning(true);
           return;
         }
         void dispatch(
@@ -489,65 +502,36 @@ export function LiveConsole({
   }, [activeDeadline, activePlayer, auctionId, dispatch, finalizing, role]);
 
   const nextBid = snapshot.nextBidAmount;
-  const controlsReady =
-    snapshot.lifecycle === "live" && !connectionStale && !pending;
-  const canBid =
-    role === "representative" &&
-    controlsReady &&
-    !finalizing &&
-    !!activePlayer &&
-    !snapshot.you.isLeader &&
-    nextBid !== null;
 
-  const parsedCustom =
-    customBidAmount.trim() === "" ? null : Number(customBidAmount.trim());
-  const isCustomValidInteger =
-    parsedCustom !== null &&
-    !Number.isNaN(parsedCustom) &&
-    Number.isInteger(parsedCustom) &&
-    parsedCustom > 0 &&
-    String(parsedCustom) === customBidAmount.trim();
-  const isCustomBelowMin =
-    parsedCustom !== null && nextBid !== null && parsedCustom < nextBid;
-  const isCustomExceedingBudget =
-    parsedCustom !== null && parsedCustom > snapshot.you.remainingBudget;
-  const canSubmitCustom =
-    canBid &&
-    !pending &&
-    isCustomValidInteger &&
-    !isCustomBelowMin &&
-    !isCustomExceedingBudget;
-
-  const handlePlaceCustomBid = () => {
-    if (
-      !canSubmitCustom ||
-      parsedCustom === null ||
-      !activePlayer ||
-      !snapshot.you.teamId
-    ) {
-      return;
-    }
-    void submitBid((current) => {
-      // Keep the amount the player chose. A retry only re-sends it while it is
-      // still a legal Bid against the state the retry will run against.
+  /** Submits the amount the Representative chose, and only that amount. */
+  const bidExactly = (amount: number) =>
+    submitBid((current) => {
+      // A retry re-sends it only while it is still a legal Bid against the
+      // state the retry will run against.
       const minimum = current.nextBidAmount;
       if (minimum === null) return null;
-      return parsedCustom >= minimum &&
-        parsedCustom <= current.you.remainingBudget
-        ? parsedCustom
+      return amount >= minimum && amount <= current.you.remainingBudget
+        ? amount
         : null;
-    }).then(() => {
-      setCustomBidAmount("");
     });
-  };
 
-  const handleAddChip = (increment: number) => {
-    const base =
-      parsedCustom !== null && parsedCustom >= (nextBid ?? 0)
-        ? parsedCustom
-        : (nextBid ?? 0);
-    setCustomBidAmount(String(base + increment));
-  };
+  const openPlayer = useCallback(
+    (playerEntryId: string) => {
+      requestedPlayer.current = playerEntryId;
+      setOpenPlayerId(playerEntryId);
+      setPlayerDetails(null);
+      setDetailsFailed(false);
+      loadLivePlayerDetailsAction(auctionId, playerEntryId)
+        .catch(() => null)
+        .then((details) => {
+          // Another Player may have been opened while this one loaded.
+          if (requestedPlayer.current !== playerEntryId) return;
+          setPlayerDetails(details);
+          setDetailsFailed(details === null);
+        });
+    },
+    [auctionId],
+  );
 
   // Stable identities for the memoized Organizer toolbox: without these it
   // re-rendered on every keystroke and countdown tick in the console.
@@ -562,15 +546,15 @@ export function LiveConsole({
     [auctionId, dispatch, snapshot.revision],
   );
   const cancelHighestBid = useCallback(
-    () =>
+    (reason: string) =>
       dispatch(
         cancelBidAction(auctionId, {
           expectedRevision: snapshot.revision,
           presentationId: activePlayer!.presentationId,
-          reason: correctionReason,
+          reason,
         }),
-      ),
-    [activePlayer, auctionId, correctionReason, dispatch, snapshot.revision],
+      ).then(wasAccepted),
+    [activePlayer, auctionId, dispatch, snapshot.revision],
   );
   const closeUnsoldPool = useCallback(
     () =>
@@ -601,15 +585,15 @@ export function LiveConsole({
     [auctionId, dispatch, snapshot.revision],
   );
   const reverseSale = useCallback(
-    (saleId: string) =>
+    (saleId: string, reason: string) =>
       dispatch(
         reverseSaleAction(auctionId, {
           expectedRevision: snapshot.revision,
-          reason: correctionReason,
+          reason,
           saleId,
         }),
-      ),
-    [auctionId, correctionReason, dispatch, snapshot.revision],
+      ).then(wasAccepted),
+    [auctionId, dispatch, snapshot.revision],
   );
   const startUnsoldRound = useCallback(
     () =>
@@ -620,29 +604,16 @@ export function LiveConsole({
       ),
     [auctionId, dispatch, snapshot.revision],
   );
-  const confirmDirectSale = useCallback(() => {
-    void dispatch(
-      directSaleAction(auctionId, {
-        amount: directSaleAmount,
-        expectedRevision: snapshot.revision,
-        playerEntryId: directSalePlayerId,
-        reason: correctionReason,
-        teamId: directSaleTeamId,
-      }),
-    ).then(() => {
-      setDirectSalePlayerId("");
-      setDirectSaleTeamId("");
-      setDirectSaleAmount(0);
-    });
-  }, [
-    auctionId,
-    correctionReason,
-    directSaleAmount,
-    directSalePlayerId,
-    directSaleTeamId,
-    dispatch,
-    snapshot.revision,
-  ]);
+  const sellDirectly = useCallback(
+    (input: DirectSaleInput) =>
+      dispatch(
+        directSaleAction(auctionId, {
+          ...input,
+          expectedRevision: snapshot.revision,
+        }),
+      ).then(wasAccepted),
+    [auctionId, dispatch, snapshot.revision],
+  );
   const directSaleOptions = useMemo(() => eligible ?? [], [eligible]);
 
   // Everything derived from the snapshot is memoized here, above the `finished`
@@ -690,15 +661,10 @@ export function LiveConsole({
         : null;
 
     return {
-      activePlayerInTier: nextActivePlayerInTier,
       activeTier: nextActiveTier,
       bidsList: bids,
-      eligibleTeamsInTier: nextEligibleTeamsInTier,
       lastCommittedSale: lastSale,
       leadingTeam: nextLeadingTeam,
-      leadingTeamColor: nextLeadingTeam
-        ? getTeamColor(nextLeadingTeam)
-        : "#10b981",
       remainingTierPlayer: nextRemainingTierPlayer,
       soleEligibleTeam:
         nextEligibleTeamsInTier.length === 1
@@ -721,8 +687,6 @@ export function LiveConsole({
         (sum, team) => sum + team.spentCredits,
         0,
       ),
-      unofferedInTier: nextUnofferedInTier,
-      unsoldRound: snapshot.unsoldRound,
     };
   }, [activePlayer, eligible, snapshot]);
 
@@ -731,13 +695,11 @@ export function LiveConsole({
     bidsList,
     lastCommittedSale,
     leadingTeam,
-    leadingTeamColor,
     remainingTierPlayer,
     soleEligibleTeam,
     tierAvgPrice,
     tierBasePrice,
     totalSpent,
-    unsoldRound,
   } = derived;
 
   const showRemainingResolution =
@@ -771,9 +733,52 @@ export function LiveConsole({
     );
   }
 
+  // Until the wheel stops, every panel shows the Auction as it was before the
+  // draw. A Bid or a pause means the room has moved on, so the reveal ends.
+  const drawing =
+    draw !== null &&
+    activePlayer?.presentationId === draw.presentationId &&
+    !snapshot.currentBid &&
+    snapshot.lifecycle === "live"
+      ? draw
+      : null;
+  const view = drawing ? hideDrawnPlayer(snapshot) : snapshot;
+  const shownPlayer = view.activePlayer;
+  const paused = snapshot.lifecycle === "paused";
+  const candidates = drawCandidates(view).map((player) => ({
+    id: player.id,
+    name: player.displayName,
+  }));
+  const currentPrice = shownPlayer
+    ? (snapshot.currentBid?.amount ?? shownPlayer.startingPrice)
+    : null;
+  const lastSaleTeam =
+    snapshot.teams.find((team) => team.id === lastCommittedSale?.teamId) ??
+    null;
+  const block: BidBlock | null = connectionStale
+    ? "reconnecting"
+    : paused
+      ? "paused"
+      : !shownPlayer
+        ? "none_active"
+        : finalizing
+          ? "finalizing"
+          : snapshot.you.isLeader
+            ? "leading"
+            : null;
+
+  const drawPlayer = () =>
+    void dispatch(
+      selectPlayerAction(auctionId, {
+        expectedRevision: snapshot.revision,
+        selectionMethod: "random",
+      }),
+    );
+  const openedPlayer =
+    view.players.find((player) => player.id === openPlayerId) ?? null;
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Top Executive Header Bar */}
+    <div className="@container flex flex-col gap-4">
       <LiveHeaderBar
         activeTier={activeTier}
         auctionId={auctionId}
@@ -788,17 +793,19 @@ export function LiveConsole({
         soundEnabled={soundEnabled}
         teamsCount={snapshot.teams.length}
         timedCloseSeconds={snapshot.timedCloseSeconds}
+        title={title}
         totalSpentCredits={totalSpent}
       />
 
-      {/* Polite live region for screen readers and auditory feedback */}
+      {/* Polite live region for screen readers */}
       <p aria-live="polite" className="sr-only" role="status">
         {announcement ?? ""}
       </p>
 
-      {/* Notifications & Error alerts */}
       {message && (
-        <FieldError className="text-sm font-medium">{message}</FieldError>
+        <FieldError className="rounded-[10px] bg-destructive/10 px-3 py-2 text-sm font-medium">
+          {message}
+        </FieldError>
       )}
       {notice && (
         <p
@@ -810,767 +817,311 @@ export function LiveConsole({
         </p>
       )}
 
-      <LivePlayersPanel
-        players={snapshot.players}
-        tiers={snapshot.tiers}
-        teams={snapshot.teams}
-        connectionStale={connectionStale}
-      />
-
-      {/* Main 3-Column Arena Grid */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Column 1: The Spotlight Stage & Bidding Controls (5 cols on lg, 5 on xl) */}
-        <div className="flex flex-col gap-5 lg:col-span-6 xl:col-span-5">
-          {/* Main Stage Spotlight Card */}
-          <Card className="relative overflow-hidden">
-            <CardHeader className="border-b border-border/50 pb-3">
-              <div className="flex items-center justify-between gap-3">
-                <CardTitle
-                  aria-level={2}
-                  role="heading"
-                  className="text-[0.9375rem] font-semibold"
+      {/*
+        One column on a phone in the order the work happens: Player, controls,
+        Bids. Two columns keep the Bids beside both; three give each its own.
+      */}
+      <div className="grid items-start gap-4 @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @6xl:grid-cols-[1.15fr_1fr_1fr] @6xl:grid-rows-none">
+        <div className="flex min-w-0 flex-col gap-4">
+          {paused ? (
+            <LivePausedStage activePlayer={shownPlayer} price={currentPrice} />
+          ) : shownPlayer && currentPrice !== null ? (
+            <LivePlayerStage
+              activePlayer={shownPlayer}
+              leadingTeam={leadingTeam ?? null}
+              nextBid={nextBid}
+              onDetails={() => openPlayer(shownPlayer.playerEntryId)}
+              price={currentPrice}
+            />
+          ) : (
+            <LiveSoldStage lastSale={lastCommittedSale} team={lastSaleTeam} />
+          )}
+          {shownPlayer && !paused && (
+            <LiveClosingCalls
+              activePlayer={shownPlayer}
+              clockOffsetMs={clockOffsetMs}
+              closeMode={snapshot.closeMode}
+              hasBid={!!snapshot.currentBid}
+              onExpired={onCountdownExpired}
+              timedCloseSeconds={snapshot.timedCloseSeconds}
+            />
+          )}
+          {!shownPlayer && !paused && (
+            <LiveDrawWheel
+              draw={drawing}
+              idleNames={candidates}
+              onTone={playSound}
+            >
+              {drawing ? (
+                <Button
+                  className="self-center"
+                  onClick={() => setDraw(null)}
+                  type="button"
+                  variant="ghost"
                 >
-                  {snapshot.lifecycle === "paused" ? "Paused" : "Live Auction"}
-                </CardTitle>
-                <span className="font-mono text-xs text-muted-foreground">
-                  Revision {snapshot.revision}
-                </span>
-              </div>
-              <CardDescription>
-                {snapshot.lifecycle === "paused"
-                  ? "The Auction is paused. Bidding is suspended."
-                  : "Live bidding stage. Every value reflects committed server state."}
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="flex flex-col gap-5 pt-4">
-              {/* Active Player Spotlight or Between Lots */}
-              {activePlayer ? (
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <button
-                      type="button"
-                      className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-xl font-bold transition-transform duration-150 ease-key active:scale-[0.97]"
-                      onClick={() =>
-                        setDetailsPlayer({
-                          customFields: activePlayer.customFields ?? [],
-                          displayName: activePlayer.displayName,
-                          externalPlayerId:
-                            activePlayer.externalPlayerId ?? null,
-                          id: activePlayer.playerEntryId,
-                          role: activePlayer.role,
-                          startingPrice: activePlayer.startingPrice,
-                          teamColor: leadingTeam ? leadingTeamColor : null,
-                          teamName: leadingTeam?.name ?? null,
-                          tierId: activePlayer.tierId,
-                          tierLabel: activePlayer.tierLabel,
-                        })
-                      }
-                      style={teamMonogramStyle(
-                        leadingTeam ? leadingTeamColor : "#232220",
-                      )}
-                      title="Click to view player details"
-                    >
-                      {activePlayer.displayName.charAt(0).toUpperCase()}
-                    </button>
-
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Active Player
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                          {activePlayer.displayName}
-                        </h2>
-                        <Button
-                          variant="outline"
-                          size="sm"
-
-                          onClick={() =>
-                            setDetailsPlayer({
-                              customFields: activePlayer.customFields ?? [],
-                              displayName: activePlayer.displayName,
-                              externalPlayerId:
-                                activePlayer.externalPlayerId ?? null,
-                              id: activePlayer.playerEntryId,
-                              role: activePlayer.role,
-                              startingPrice: activePlayer.startingPrice,
-                              teamColor: leadingTeam ? leadingTeamColor : null,
-                              teamName: leadingTeam?.name ?? null,
-                              tierId: activePlayer.tierId,
-                              tierLabel: activePlayer.tierLabel,
-                            })
-                          }
-                          type="button"
-                        >
-                          <User className="size-3 text-primary" />
-                          <span>Details</span>
-                        </Button>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        {activePlayer.tierLabel && (
-                          <span className="font-semibold text-neon">
-                            {activePlayer.tierLabel}
-                          </span>
-                        )}
-                        <span>·</span>
-                        <span>Starting Price {activePlayer.startingPrice}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Countdown Readout (matches regex and attributes expected by tests) */}
-                  <LiveCountdown
-                    closeDeadline={activePlayer.closeDeadline}
-                    clockOffsetMs={clockOffsetMs}
-                    onExpired={onCountdownExpired}
-                    warningDeadline={activePlayer.warningDeadline}
-                  />
-
-                  {/* Price Board: 3 Elevated Columns */}
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted/50 p-2.5">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Starting
-                      </span>
-                      <span className="font-mono text-base font-bold text-muted-foreground">
-                        {formatCredits(activePlayer.startingPrice)}
-                      </span>
-                    </div>
-
-                    <div
-                      className="flex flex-col gap-0.5 rounded-xl border p-2.5 transition-all"
-                      style={{
-                        backgroundColor: leadingTeam
-                          ? `${leadingTeamColor}18`
-                          : "var(--key)",
-                        borderColor: leadingTeam
-                          ? `${leadingTeamColor}60`
-                          : "var(--border)",
-                      }}
-                    >
-                      <span className="flex items-center justify-center gap-1 text-xs font-bold text-success">
-                        <Crown className="size-3 text-success" /> Current
-                      </span>
-                      <span className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                        {formatCredits(
-                          snapshot.currentBid?.amount ??
-                            activePlayer.startingPrice,
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted/50 p-2.5">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Next Bid
-                      </span>
-                      <span className="font-mono text-base font-bold text-foreground">
-                        {formatCredits(nextBid)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Leading Team Banner */}
-                  <div
-                    className="flex items-center justify-between gap-3 rounded-xl border p-3 transition-all"
-                    style={{
-                      backgroundColor: leadingTeam
-                        ? `${leadingTeamColor}14`
-                        : "var(--well)",
-                      borderColor: leadingTeam
-                        ? `${leadingTeamColor}50`
-                        : "var(--border)",
-                    }}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      {leadingTeam ? (
-                        <div
-                          className="flex size-9 shrink-0 items-center justify-center rounded-xl font-display text-xs font-bold shadow-xs"
-                          style={teamMonogramStyle(leadingTeamColor)}
-                        >
-                          {(leadingTeam.name ?? "T").charAt(0).toUpperCase()}
-                        </div>
-                      ) : (
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                          <Gavel className="size-4" />
-                        </div>
-                      )}
-
-                      <div className="flex min-w-0 flex-col">
-                        <span className="text-xs font-medium text-muted-foreground">
-                          Leading Team
-                        </span>
-                        <span className="truncate text-sm font-bold text-foreground">
-                          {leadingTeam
-                            ? `${leadingTeam.name} (leading)`
-                            : "No Bids yet"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {leadingTeam && (
-                      <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-success">
-                        <Trophy className="size-3.5 text-success" />
-                        <span>Holding Lead</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
+                  Skip to the Player
+                </Button>
               ) : (
-                <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
-                  <div className="flex size-12 items-center justify-center rounded-2xl bg-muted/40 text-muted-foreground">
-                    <Gavel className="size-6" />
-                  </div>
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    No Active Player.
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {lastCommittedSale
-                      ? `Last Sale: ${lastCommittedSale.playerDisplayName} for ${lastCommittedSale.amount} cr.`
-                      : "Awaiting next lot."}
-                  </p>
-                </div>
-              )}
-
-              {/* Status bar details */}
-              <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-                <span>
-                  Lifecycle:{" "}
-                  <span className="font-semibold text-foreground capitalize">
-                    {snapshot.lifecycle}
-                  </span>
-                </span>
-                <span>
-                  Connection:{" "}
-                  <span
-                    className={
-                      connectionStale
-                        ? "font-bold text-destructive"
-                        : "font-medium text-success"
-                    }
-                  >
-                    {connectionStale ? "Reconnecting…" : "Live"}
-                  </span>
-                </span>
-                <span>
-                  Controls:{" "}
-                  <span
-                    className={
-                      controlsReady
-                        ? "font-medium text-success"
-                        : "font-bold text-destructive"
-                    }
-                  >
-                    {controlsReady ? "Ready" : "Unavailable"}
-                  </span>
-                </span>
-                <span>
-                  Current price:{" "}
-                  <span className="font-mono font-semibold text-foreground">
-                    {snapshot.currentBid?.amount ??
-                      activePlayer?.startingPrice ??
-                      "—"}
-                  </span>
-                </span>
-                <span>
-                  Leading:{" "}
-                  {leadingTeam ? `${leadingTeam.name} (leading)` : "No Bids"}
-                </span>
-                <span>
-                  Next Bid:{" "}
-                  <span className="font-mono font-semibold text-foreground">
-                    {nextBid ?? "—"}
-                  </span>
-                </span>
-              </div>
-
-              {snapshot.lifecycle === "paused" && (
-                <p className="rounded-[10px] bg-warning/30 p-2.5 text-xs font-medium text-foreground">
-                  The Auction is paused. Bidding is suspended. The Active Player
-                  and the leading Bid are preserved.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Representative Action Console Card */}
-          {role === "representative" && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle
-                  aria-level={2}
-                  role="heading"
-                  className="text-[0.9375rem] font-semibold"
-                >
-                  Your Team
-                </CardTitle>
-                <CardDescription>
-                  Budget {snapshot.you.remainingBudget} remaining · Roster{" "}
-                  {snapshot.you.rosterCount}/{snapshot.you.maxRoster}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3.5">
-                {canBid ? (
+                role === "organizer" && (
                   <>
                     <Button
                       className="w-full"
+                      disabled={pending || candidates.length === 0}
+                      onClick={drawPlayer}
                       size="xl"
-                      variant="bid"
-                      disabled={pending}
-                      onClick={() =>
-                        void submitBid((current) => current.nextBidAmount)
-                      }
                       type="button"
                     >
-                      {pending && <Spinner className="mr-2" />}
-                      Bid {nextBid}
+                      {pending ? (
+                        <Spinner />
+                      ) : (
+                        <Shuffle data-icon="inline-start" />
+                      )}
+                      Draw Player
                     </Button>
-
-                    <div className="flex flex-col gap-2 rounded-[10px] bg-muted/50 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-muted-foreground">
-                          Custom Jump Bid
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          Min:{" "}
-                          <span className="font-mono font-bold text-foreground">
-                            {nextBid} cr
-                          </span>
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        {[100, 500, 1000, 2500].map((inc) => (
-                          <Button
-                            key={inc}
-                            type="button"
-                            onClick={() => handleAddChip(inc)}
-                            disabled={pending}
-                            size="sm"
-                            variant="secondary"
-                          >
-                            +{inc.toLocaleString()}
-                          </Button>
-                        ))}
-                      </div>
-
-                      <div className="flex gap-2">
-                        <Input
-                          type="number"
-                          step="1"
-                          min={nextBid ?? 1}
-                          value={customBidAmount}
-                          onChange={(e) => setCustomBidAmount(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && canSubmitCustom) {
-                              e.preventDefault();
-                              handlePlaceCustomBid();
-                            }
-                          }}
-                          placeholder={`Min: ${nextBid}`}
-                          disabled={pending}
-                          className={cn(
-                            "font-mono",
-                            (isCustomBelowMin || isCustomExceedingBudget) &&
-                              "border-destructive focus-visible:ring-destructive",
-                          )}
-                        />
-
-                        <Button
-                          type="button"
-                          disabled={!canSubmitCustom}
-                          onClick={handlePlaceCustomBid}
-                          className="shrink-0"
-                          variant="outline"
+                    <div className="flex items-end gap-2 border-t pt-3">
+                      <Field className="min-w-0 flex-1">
+                        <FieldLabel htmlFor="live-player">
+                          Next Player
+                        </FieldLabel>
+                        <Select
+                          items={(eligible ?? []).map((player) => ({
+                            label: player.displayName,
+                            value: player.id,
+                          }))}
+                          onValueChange={(value) =>
+                            setSelectedPlayerId(value ?? "")
+                          }
+                          value={selectedPlayerId}
                         >
-                          {pending && <Spinner className="mr-1.5" />}
-                          Bid Custom
-                        </Button>
-                      </div>
-
-                      {isCustomBelowMin && (
-                        <p className="text-xs font-medium text-warning">
-                          Minimum bid is now {nextBid} cr.
-                        </p>
-                      )}
-                      {isCustomExceedingBudget && (
-                        <p className="text-xs font-medium text-destructive">
-                          Exceeds your remaining Budget (
-                          {snapshot.you.remainingBudget} cr).
-                        </p>
-                      )}
+                          <SelectTrigger className="w-full" id="live-player">
+                            <SelectValue>
+                              {(value: null | string) =>
+                                (eligible ?? []).find(
+                                  (player) => player.id === value,
+                                )?.displayName ?? "Choose a Player"
+                              }
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {(eligible ?? []).map((player) => (
+                                <SelectItem key={player.id} value={player.id}>
+                                  {player.displayName}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                      <Button
+                        className="pointer-coarse:h-9"
+                        disabled={pending || !selectedPlayerId}
+                        onClick={() =>
+                          void dispatch(
+                            selectPlayerAction(auctionId, {
+                              expectedRevision: snapshot.revision,
+                              playerEntryId: selectedPlayerId,
+                              selectionMethod: "manual",
+                            }),
+                          ).then(() => setSelectedPlayerId(""))
+                        }
+                        type="button"
+                        variant="outline"
+                      >
+                        Offer Player
+                      </Button>
                     </div>
                   </>
-                ) : (
-                  <div className="rounded-xl border border-border/50 bg-muted/30 p-3 text-center text-xs font-medium text-muted-foreground sm:text-sm">
-                    {connectionStale
-                      ? "Reconnecting before bidding is available…"
-                      : snapshot.lifecycle === "paused"
-                        ? "Bidding is suspended while the Auction is Paused."
-                        : finalizing
-                          ? "Finalizing this Player…"
-                          : snapshot.you.isLeader
-                            ? "Your Team leads this Player."
-                            : "Bidding is not available right now."}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Special Remaining Tier Player Resolution */}
-          {showRemainingResolution && (
-            <div className="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-module">
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-primary">
-                  Last Player in {activeTier.label}
-                </span>
-                <p className="text-sm font-medium">
-                  <span className="font-bold">
-                    {remainingTierPlayer.displayName}
-                  </span>{" "}
-                  is the last Player in this Tier, and only{" "}
-                  <span className="font-bold">
-                    {soleEligibleTeam.name ?? "Team"}
-                  </span>{" "}
-                  remains eligible.
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Choose how to assign this Player to complete the Tier:
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2.5">
-                <Button
-                  disabled={pending}
-                  onClick={() =>
-                    dispatch(
-                      resolveRemainingTierPlayerAction(auctionId, {
-                        expectedRevision: snapshot.revision,
-                        playerEntryId: remainingTierPlayer.id,
-                        pricing: "average",
-                        teamId: soleEligibleTeam.id,
-                        tierId: activeTier.id,
-                      }),
-                    )
-                  }
-                  size="sm"
-                  type="button"
-                >
-                  Sell at Average Price ({tierAvgPrice.toLocaleString()} cr)
-                </Button>
-                <Button
-                  disabled={pending}
-                  onClick={() =>
-                    dispatch(
-                      resolveRemainingTierPlayerAction(auctionId, {
-                        expectedRevision: snapshot.revision,
-                        playerEntryId: remainingTierPlayer.id,
-                        pricing: "base",
-                        teamId: soleEligibleTeam.id,
-                        tierId: activeTier.id,
-                      }),
-                    )
-                  }
-                  size="sm"
-                  type="button"
-                  variant="secondary"
-                >
-                  Sell at Base Price ({tierBasePrice.toLocaleString()} cr)
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Organizer Primary Controls */}
-          {role === "organizer" && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle
-                  aria-level={2}
-                  role="heading"
-                  className="text-[0.9375rem] font-semibold"
-                >
-                  Organizer controls
-                </CardTitle>
-                <CardDescription>
-                  Select the next Player, control closing, and pause or resume
-                  the Auction.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                <div className="flex flex-wrap gap-2.5">
-                  {snapshot.lifecycle === "live" ? (
-                    <Button
-                      disabled={pending}
-                      onClick={() =>
-                        dispatch(
-                          pauseAction(auctionId, {
-                            expectedRevision: snapshot.revision,
-                          }),
-                        )
-                      }
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      <Pause className="mr-1 size-3.5" /> Pause Auction
-                    </Button>
-                  ) : (
-                    <Button
-                      disabled={pending}
-                      onClick={() =>
-                        dispatch(
-                          resumeAction(auctionId, {
-                            expectedRevision: snapshot.revision,
-                          }),
-                        )
-                      }
-                      size="sm"
-                      type="button"
-                    >
-                      <Play className="mr-1 size-3.5" /> Resume Auction
-                    </Button>
-                  )}
-
-                  {activePlayer &&
-                    snapshot.closeMode === "manual" &&
-                    snapshot.lifecycle === "live" &&
-                    (!activePlayer.warningDeadline ? (
-                      <Button
-                        disabled={pending}
-                        onClick={() =>
-                          dispatch(
-                            beginCloseAction(auctionId, {
-                              expectedRevision: snapshot.revision,
-                              presentationId: activePlayer.presentationId,
-                            }),
-                          )
-                        }
-                        size="sm"
-                        type="button"
-                      >
-                        Start 3-second close
-                      </Button>
-                    ) : (
-                      <>
-                        <Button
-                          disabled={pending}
-                          onClick={() =>
-                            dispatch(
-                              cancelCloseAction(auctionId, {
-                                expectedRevision: snapshot.revision,
-                                presentationId: activePlayer.presentationId,
-                              }),
-                            )
-                          }
-                          size="sm"
-                          type="button"
-                          variant="secondary"
-                        >
-                          Cancel warning
-                        </Button>
-                        <Button
-                          disabled={pending}
-                          onClick={() =>
-                            dispatch(
-                              finalizeAction(auctionId, {
-                                presentationId: activePlayer.presentationId,
-                              }),
-                            )
-                          }
-                          size="sm"
-                          type="button"
-                        >
-                          Finalize now
-                        </Button>
-                      </>
-                    ))}
-                </div>
-
-                {/* Offer Next Player Selection (shadcn Select) */}
-                <div className="flex flex-wrap items-end gap-2.5 border-t border-border/50 pt-3">
-                  <Field className="min-w-44 flex-1">
-                    <FieldLabel htmlFor="live-player" className="text-xs">
-                      Next Player
-                    </FieldLabel>
-                    <Select
-                      items={(eligible ?? []).map((player) => ({
-                        label: player.displayName,
-                        value: player.id,
-                      }))}
-                      onValueChange={(val) => setSelectedPlayerId(val ?? "")}
-                      value={selectedPlayerId}
-                    >
-                      <SelectTrigger className="w-full" id="live-player">
-                        <SelectValue placeholder="Choose a Player">
-                          {(val: string | null) =>
-                            val
-                              ? ((eligible ?? []).find((p) => p.id === val)
-                                  ?.displayName ?? val)
-                              : undefined
-                          }
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {(eligible ?? []).map((player) => (
-                            <SelectItem key={player.id} value={player.id}>
-                              {player.displayName}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-
-                  <Button
-                    disabled={pending || !selectedPlayerId || !!activePlayer}
-                    onClick={() =>
-                      dispatch(
-                        selectPlayerAction(auctionId, {
-                          expectedRevision: snapshot.revision,
-                          playerEntryId: selectedPlayerId,
-                          selectionMethod: "manual",
-                        }),
-                      )
-                    }
-                    size="sm"
-                    type="button"
-                  >
-                    Offer Player
-                  </Button>
-
-                  <Button
-                    disabled={pending || !!activePlayer}
-                    onClick={() =>
-                      dispatch(
-                        selectPlayerAction(auctionId, {
-                          expectedRevision: snapshot.revision,
-                          selectionMethod: "random",
-                        }),
-                      )
-                    }
-                    size="sm"
-                    type="button"
-                    variant="secondary"
-                  >
-                    <Shuffle className="mr-1 size-3.5" /> Random Player
-                  </Button>
-                </div>
-
-                {/* Return Player Input */}
-                {activePlayer && (
-                  <div className="flex flex-wrap items-end gap-2.5 border-t border-border/50 pt-3">
-                    <Field className="min-w-44 flex-1">
-                      <FieldLabel htmlFor="return-reason" className="text-xs">
-                        Return reason
-                      </FieldLabel>
-                      <Input
-                        id="return-reason"
-                        onChange={(e) => setReturnReason(e.target.value)}
-                        placeholder="Reason to return player"
-                        value={returnReason}
-                      />
-                    </Field>
-                    <Button
-                      disabled={
-                        pending || !returnReason.trim() || !!snapshot.currentBid
-                      }
-                      onClick={() =>
-                        dispatch(
-                          returnPlayerAction(auctionId, {
-                            expectedRevision: snapshot.revision,
-                            presentationId: activePlayer.presentationId,
-                            reason: returnReason,
-                          }),
-                        )
-                      }
-                      size="sm"
-                      type="button"
-                      variant="secondary"
-                    >
-                      <RotateCcw className="mr-1 size-3.5" /> Return Player
-                    </Button>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                )
+              )}
+            </LiveDrawWheel>
           )}
         </div>
 
-        {/* Column 2: Live Bidding Chat / Activity Stream (4 cols on lg, 4 on xl) */}
-        <div className="flex flex-col gap-4 lg:col-span-6 xl:col-span-4">
+        <div className="flex min-w-0 flex-col gap-4 @3xl:row-start-2 @6xl:col-start-2 @6xl:row-start-1">
+          {role === "representative" ? (
+            <>
+              <LiveBidKeys
+                bidIncrement={snapshot.rules.bidIncrement}
+                block={block}
+                currentPrice={currentPrice}
+                nextBid={shownPlayer ? nextBid : null}
+                onBid={bidExactly}
+                onBidNext={() => submitBid((current) => current.nextBidAmount)}
+                pending={pending}
+                remainingBudget={snapshot.you.remainingBudget}
+              />
+              <LiveTeamBudget
+                reserve={minimumRosterReserve({
+                  activeTierId: shownPlayer?.tierId ?? null,
+                  hasActivePlayer: !!shownPlayer,
+                  rosterCount: snapshot.you.rosterCount,
+                  rules: snapshot.rules,
+                  tierCounts: snapshot.you.tierCounts,
+                  tiers: snapshot.tiers,
+                })}
+                you={snapshot.you}
+              />
+              {snapshot.rejections.length > 0 && (
+                <LiveRejectedBids rejections={snapshot.rejections} />
+              )}
+            </>
+          ) : (
+            <>
+              <LiveOrganizerDeck
+                activePlayer={shownPlayer}
+                canDraw={
+                  !paused && !activePlayer && !drawing && candidates.length > 0
+                }
+                closeMode={snapshot.closeMode}
+                hasBid={!!snapshot.currentBid}
+                lifecycle={snapshot.lifecycle}
+                onCancelClose={() => {
+                  if (!activePlayer) return;
+                  void dispatch(
+                    cancelCloseAction(auctionId, {
+                      expectedRevision: snapshot.revision,
+                      presentationId: activePlayer.presentationId,
+                    }),
+                  );
+                }}
+                onDraw={drawPlayer}
+                onFinalize={() => {
+                  if (!activePlayer) return;
+                  void dispatch(
+                    finalizeAction(auctionId, {
+                      presentationId: activePlayer.presentationId,
+                    }),
+                  );
+                }}
+                onPauseResume={() =>
+                  void dispatch(
+                    paused
+                      ? resumeAction(auctionId, {
+                          expectedRevision: snapshot.revision,
+                        })
+                      : pauseAction(auctionId, {
+                          expectedRevision: snapshot.revision,
+                        }),
+                  )
+                }
+                onReturn={() => {
+                  if (!activePlayer) return;
+                  void dispatch(
+                    returnPlayerAction(auctionId, {
+                      expectedRevision: snapshot.revision,
+                      presentationId: activePlayer.presentationId,
+                      reason: returnReason,
+                    }),
+                  ).then(() => {
+                    setReturning(false);
+                    setReturnReason("");
+                  });
+                }}
+                onReturning={setReturning}
+                onReturnReason={setReturnReason}
+                onStartClose={() => {
+                  if (!activePlayer) return;
+                  void dispatch(
+                    beginCloseAction(auctionId, {
+                      expectedRevision: snapshot.revision,
+                      presentationId: activePlayer.presentationId,
+                    }),
+                  );
+                }}
+                pending={pending}
+                returnReason={returnReason}
+                returning={returning}
+              />
+              {showRemainingResolution && !drawing && (
+                <LiveHandover
+                  averagePrice={tierAvgPrice}
+                  basePrice={tierBasePrice}
+                  disabled={pending}
+                  onResolve={(pricing) =>
+                    void dispatch(
+                      resolveRemainingTierPlayerAction(auctionId, {
+                        expectedRevision: snapshot.revision,
+                        playerEntryId: remainingTierPlayer.id,
+                        pricing,
+                        teamId: soleEligibleTeam.id,
+                        tierId: activeTier.id,
+                      }),
+                    )
+                  }
+                  playerName={remainingTierPlayer.displayName}
+                  team={soleEligibleTeam}
+                />
+              )}
+              <LiveTierSteps
+                onActivateTier={activateNextTier}
+                onCloseUnsoldPool={closeUnsoldPool}
+                onCompleteAuction={completeAuction}
+                onRequestMatching={requestMatching}
+                onStartUnsoldRound={startUnsoldRound}
+                pending={pending}
+                snapshot={view}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="min-w-0 @3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1 @6xl:col-start-3 @6xl:row-span-1">
           <LiveBiddingChat
-            activePlayer={activePlayer}
+            activePlayer={shownPlayer}
+            bidIncrement={snapshot.rules.bidIncrement}
             bids={bidsList}
-            clockOffsetMs={clockOffsetMs}
-            currentBid={snapshot.currentBid}
-            finalizing={finalizing}
             lastSale={lastCommittedSale}
-            nextBidAmount={nextBid}
+            paused={paused}
             teams={snapshot.teams}
+            youTeamId={snapshot.you.teamId}
           />
         </div>
-
-        {/* Column 3: Teams & Squad Rosters War Room (12 cols on lg, 3 on xl) */}
-        <LiveRosterPanel
-          auctionId={auctionId}
-          currentBid={snapshot.currentBid}
-          onPlayerDetails={setDetailsPlayer}
-          openSales={snapshot.openSales}
-          representatives={snapshot.representatives}
-          teams={snapshot.teams}
-          youTeamId={snapshot.you.teamId}
-        />
       </div>
 
-      {/* Organizer Deeper Administrative Tools (Expandable below arena) */}
+      <LiveRosterPanel
+        maxRoster={snapshot.you.maxRoster}
+        onPlayer={openPlayer}
+        openSales={snapshot.openSales}
+        representatives={snapshot.representatives}
+        teams={snapshot.teams}
+        youTeamId={snapshot.you.teamId}
+      />
+
+      <LivePlayerBoard
+        connectionStale={connectionStale}
+        onPlayer={openPlayer}
+        players={view.players}
+        teams={snapshot.teams}
+        tiers={snapshot.tiers}
+      />
+
       {role === "organizer" && (
         <LiveOrganizerTools
-          activePlayer={activePlayer}
-          activeTierId={snapshot.activeTierId}
-          correctionReason={correctionReason}
-          currentBid={snapshot.currentBid}
-          deficientTeamIds={snapshot.deficientTeamIds}
-          directSaleAmount={directSaleAmount}
-          directSalePlayerId={directSalePlayerId}
-          directSaleTeamId={directSaleTeamId}
-          eligiblePlayersForDirectSale={directSaleOptions}
-          lifecycle={snapshot.lifecycle}
-          nextTierId={snapshot.nextTierId}
-          onActivateTier={activateNextTier}
+          eligiblePlayers={directSaleOptions}
           onCancelHighestBid={cancelHighestBid}
-          onCloseUnsoldPool={closeUnsoldPool}
-          onCompleteAuction={completeAuction}
-          onCorrectionReasonChange={setCorrectionReason}
-          onDirectSale={confirmDirectSale}
-          onDirectSaleAmountChange={setDirectSaleAmount}
-          onDirectSalePlayerChange={setDirectSalePlayerId}
-          onDirectSaleTeamChange={setDirectSaleTeamId}
-          onRequestMatching={requestMatching}
+          onDirectSale={sellDirectly}
           onReverseSale={reverseSale}
-          onSaleIdToReverseChange={setSaleIdToReverse}
-          onStartUnsoldRound={startUnsoldRound}
-          openSales={snapshot.openSales}
           pending={pending}
-          rejections={snapshot.rejections}
-          revision={snapshot.revision}
-          rulesMode={snapshot.rulesMode}
-          saleIdToReverse={saleIdToReverse}
-          teams={snapshot.teams}
-          tiers={snapshot.tiers}
-          unsoldPoolCount={snapshot.unsoldPoolCount}
-          unsoldRound={unsoldRound}
+          snapshot={view}
         />
       )}
 
-      {/* Player Details Dialog */}
       <LivePlayerDetailsDialog
-        open={!!detailsPlayer}
-        onOpenChange={(open) => {
-          if (!open) setDetailsPlayer(null);
+        details={playerDetails}
+        failed={detailsFailed}
+        fallbackStartingPrice={snapshot.rules.defaultStartingPrice || null}
+        onClose={() => {
+          requestedPlayer.current = null;
+          setOpenPlayerId(null);
         }}
-        player={detailsPlayer}
+        onRetry={() => openPlayerId && openPlayer(openPlayerId)}
+        player={openedPlayer}
+        team={snapshot.teams.find((team) => team.id === openedPlayer?.teamId)}
+        tierLabel={
+          snapshot.tiers.find((tier) => tier.id === openedPlayer?.tierId)
+            ?.label ?? null
+        }
       />
     </div>
   );

@@ -1,7 +1,11 @@
 import { expect, test } from "./fixtures";
 
 import { signIn, uniqueEmail } from "./helpers";
-import { resetRunningAuctions, setupLiveAuction } from "./live-helpers";
+import {
+  pausedCover,
+  resetRunningAuctions,
+  setupLiveAuction,
+} from "./live-helpers";
 
 test.beforeEach(resetRunningAuctions);
 test.afterAll(resetRunningAuctions);
@@ -22,9 +26,7 @@ test("replaces a representative while Paused and strips the former representativ
     await signIn(replacementPage, replacementEmail);
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Paused" }),
-    ).toBeVisible();
+    await expect(pausedCover(page)).toBeVisible();
 
     await page.getByRole("link", { name: "Manage Changes" }).click();
     await expect(page).toHaveURL(/\/manage$/);
@@ -77,9 +79,7 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
 
   try {
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Paused" }),
-    ).toBeVisible();
+    await expect(pausedCover(page)).toBeVisible();
 
     await page.getByRole("link", { name: "Manage Changes" }).click();
     await expect(page).toHaveURL(/\/manage$/);
@@ -97,10 +97,11 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
       .getByRole("link", { name: "Open Paused Change Auction" })
       .click();
     await expect(page).toHaveURL(/\/live$/);
-    const redsRow = page.locator("li").filter({ hasText: "Reds" });
-    await expect(redsRow.getByText(/Remaining 125/)).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(
+      page
+        .getByRole("region", { name: "Team Rosters" })
+        .getByRole("listitem", { exact: true, name: "Reds" }),
+    ).toContainText("125", { timeout: 20_000 });
 
     // Cancellation is deliberate, Paused-only, and permanent.
     await page.getByRole("link", { name: "Manage Changes" }).click();

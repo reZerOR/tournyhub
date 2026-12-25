@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 import { Pool } from "pg";
 
 import { expect } from "./fixtures";
@@ -154,18 +154,31 @@ export async function setupLiveAuction(
   };
 }
 
-/** Offers the next Player at random and waits for the Active Player card. */
-export async function offerRandomPlayer(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Random Player" }).click();
-  await expect(page.getByText("No Active Player.")).toBeHidden();
+/** The key that places the exact next Bid. */
+export const NEXT_BID = /^Bid [\d,]+ cr$/;
+
+/** The card that exists only while a Player is on offer and not Paused. */
+export function activePlayerCard(page: Page): Locator {
+  return page.getByRole("region", { name: "Active Player" });
 }
 
-/** Opens the Organizer's corrections, which exist only while Paused. */
-export async function openCorrections(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: /Organizer Administration & Controls/ })
-    .click();
-  await page.getByRole("button", { name: "Corrections & Reversals" }).click();
+/** The yellow cover that replaces the price while the Auction is Paused. */
+export function pausedCover(page: Page): Locator {
+  return page.getByRole("heading", { level: 2, name: "Auction paused" });
+}
+
+/** The leading Team's column on the Roster board. */
+export function leadingTeam(page: Page, name: string): Locator {
+  return page
+    .getByRole("region", { name: "Team Rosters" })
+    .getByRole("listitem", { exact: true, name })
+    .getByText("Leading");
+}
+
+/** Draws the next Player and waits for the wheel to reveal them. */
+export async function offerRandomPlayer(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Draw Player" }).click();
+  await expect(activePlayerCard(page)).toBeVisible();
 }
 
 /** Waits until the displayed Timed Close countdown falls below `seconds`. */
