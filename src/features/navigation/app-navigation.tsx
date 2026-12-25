@@ -220,7 +220,9 @@ export function AppSidebar({
               tooltip={userLabel}
             >
               <Avatar size="sm">
-                {user?.image && <AvatarImage alt={userLabel} src={user.image} />}
+                {user?.image && (
+                  <AvatarImage alt={userLabel} src={user.image} />
+                )}
                 <AvatarFallback>{userInitials}</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">

@@ -97,9 +97,9 @@ function TierFields({
           <button
             aria-checked={draft.mode === "range"}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-all cursor-pointer text-center",
+              "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-2 text-center text-xs font-medium transition-all",
               draft.mode === "range"
-                ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                ? "bg-primary font-semibold text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
             )}
             onClick={() => {
@@ -122,9 +122,9 @@ function TierFields({
           <button
             aria-checked={draft.mode === "must-have"}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-all cursor-pointer text-center",
+              "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-2 text-center text-xs font-medium transition-all",
               draft.mode === "must-have"
-                ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                ? "bg-primary font-semibold text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
             )}
             onClick={() => {
@@ -506,7 +506,7 @@ export function TiersEditor({
                       <div className="flex min-w-0 items-start gap-3">
                         <span
                           aria-hidden
-                          className="flex h-7 w-6 shrink-0 items-center font-mono text-xs font-semibold tabular-nums text-muted-foreground"
+                          className="flex h-7 w-6 shrink-0 items-center font-mono text-xs font-semibold text-muted-foreground tabular-nums"
                         >
                           {index + 1}
                         </span>
@@ -515,7 +515,7 @@ export function TiersEditor({
                             <span className="truncate text-base font-semibold tracking-tight text-foreground">
                               {tier.label}
                             </span>
-                            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            <span className="font-mono text-xs text-muted-foreground tabular-nums">
                               {tier.startingPrice.toLocaleString()} cr starting
                               price
                             </span>
@@ -759,5 +759,3 @@ export function TiersEditor({
     </div>
   );
 }
-
-

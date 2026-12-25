@@ -154,7 +154,9 @@ export function TeamTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -245,7 +247,9 @@ export function TeamTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -507,7 +511,11 @@ export function TeamTable({
                 onValueChange={(val) => val && table.setPageSize(Number(val))}
                 value={String(table.getState().pagination.pageSize)}
               >
-                <SelectTrigger aria-label="Rows per page" className="h-7 w-16" size="sm">
+                <SelectTrigger
+                  aria-label="Rows per page"
+                  className="h-7 w-16"
+                  size="sm"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

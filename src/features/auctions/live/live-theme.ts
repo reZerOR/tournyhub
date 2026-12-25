@@ -15,7 +15,8 @@ export function getTeamColor(
   team: { color?: null | string; position?: number } | null | undefined,
   fallbackIndex = 0,
 ): string {
-  if (!team) return FALLBACK_TEAM_COLORS[fallbackIndex % FALLBACK_TEAM_COLORS.length]!;
+  if (!team)
+    return FALLBACK_TEAM_COLORS[fallbackIndex % FALLBACK_TEAM_COLORS.length]!;
   if (team.color && team.color.trim() !== "") return team.color;
   const index = team.position !== undefined ? team.position : fallbackIndex;
   return FALLBACK_TEAM_COLORS[Math.abs(index) % FALLBACK_TEAM_COLORS.length]!;

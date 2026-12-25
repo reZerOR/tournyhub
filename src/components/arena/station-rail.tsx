@@ -79,9 +79,9 @@ function StationRailItem({
         aria-current={active ? "page" : undefined}
         href={href}
         className={cn(
-          "relative inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-all whitespace-nowrap",
+          "relative inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-all",
           active
-            ? "bg-neon/15 text-foreground shadow-sm ring-1 ring-neon/40 font-semibold"
+            ? "bg-neon/15 font-semibold text-foreground shadow-sm ring-1 ring-neon/40"
             : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
         )}
       >
@@ -99,7 +99,7 @@ function StationRailItem({
         {outstanding > 0 ? (
           <span
             className={cn(
-              "ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums",
+              "ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold tabular-nums",
               active
                 ? "bg-neon/20 text-neon"
                 : "bg-muted text-muted-foreground",

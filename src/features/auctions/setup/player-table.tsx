@@ -109,7 +109,9 @@ export function PlayerTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -146,7 +148,9 @@ export function PlayerTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -174,7 +178,9 @@ export function PlayerTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -222,7 +228,7 @@ export function PlayerTable({
           );
         },
         cell: ({ row }) => (
-          <div className="text-right font-mono tabular-nums text-muted-foreground">
+          <div className="text-right font-mono text-muted-foreground tabular-nums">
             {row.original.startingPriceOverride ?? "—"}
           </div>
         ),
@@ -251,7 +257,7 @@ export function PlayerTable({
                 const val = row.original.customValues[field.id];
                 if (!val) return null;
                 return (
-                  <li key={field.id} className="truncate max-w-xs">
+                  <li key={field.id} className="max-w-xs truncate">
                     <span className="font-medium text-foreground/80">
                       {field.label}:
                     </span>{" "}
@@ -320,9 +326,7 @@ export function PlayerTable({
   // Apply role filter to data
   const filteredData = React.useMemo(() => {
     if (roleFilter === "all") return entries;
-    return entries.filter(
-      (entry) => (entry.role?.trim() || "") === roleFilter,
-    );
+    return entries.filter((entry) => (entry.role?.trim() || "") === roleFilter);
   }, [entries, roleFilter]);
 
   const table = useReactTable({
@@ -468,7 +472,8 @@ export function PlayerTable({
                           You haven&apos;t added any Player Entries yet.
                         </EmptyTitle>
                         <EmptyDescription>
-                          Import a CSV or XLSX file, or click &quot;Add Player&quot; to add entries.
+                          Import a CSV or XLSX file, or click &quot;Add
+                          Player&quot; to add entries.
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
@@ -538,7 +543,11 @@ export function PlayerTable({
                 onValueChange={(val) => val && table.setPageSize(Number(val))}
                 value={String(table.getState().pagination.pageSize)}
               >
-                <SelectTrigger aria-label="Rows per page" className="h-7 w-16" size="sm">
+                <SelectTrigger
+                  aria-label="Rows per page"
+                  className="h-7 w-16"
+                  size="sm"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
