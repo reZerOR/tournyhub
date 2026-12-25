@@ -422,4 +422,3 @@ export async function assignMultiplePlayerTiers(
     client.release();
   }
 }
-

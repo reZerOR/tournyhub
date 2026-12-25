@@ -22,9 +22,14 @@ test("drives the Organizer console by keyboard and announces material changes", 
     // The console loads its eligible Players in its first client effect, so
     // waiting for them proves the console is hydrated and its keyboard
     // controls are attached.
-    await expect(
-      page.getByRole("combobox", { name: "Next Player" }).locator("option"),
-    ).toHaveCount(3, { timeout: 20_000 });
+    const nextPlayer = page.getByRole("combobox", { name: "Next Player" });
+    await expect(async () => {
+      await nextPlayer.click();
+      await expect(page.getByRole("option")).toHaveCount(2, { timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
 
     // "n" offers a random Player without touching the mouse, and the change is
     // announced politely.
@@ -39,7 +44,7 @@ test("drives the Organizer console by keyboard and announces material changes", 
     await reason.fill("pnc");
     await expect(reason).toHaveValue("pnc");
     await expect(
-      page.getByRole("heading", { name: "Live Auction" }),
+      page.getByRole("heading", { level: 2, name: "Live Auction" }),
     ).toBeVisible();
 
     await reason.fill("");
@@ -47,22 +52,26 @@ test("drives the Organizer console by keyboard and announces material changes", 
 
     // "p" pauses and resumes, and each change is announced.
     await page.keyboard.press("p");
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible({
       timeout: 20_000,
     });
-    await expect(page.getByText("The Auction is paused.")).toBeAttached();
+    await expect(
+      page.getByText("The Auction is paused.", { exact: true }),
+    ).toBeAttached();
     await page.keyboard.press("p");
     await expect(
-      page.getByRole("heading", { name: "Live Auction" }),
+      page.getByRole("heading", { level: 2, name: "Live Auction" }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
-      page.getByText("The Auction is running again."),
+      page.getByText("The Auction is running again.", { exact: true }),
     ).toBeAttached();
 
     // "c" starts the Manual Close warning, whose countdown is not a live region
     // and therefore never announces each tick.
     await page.keyboard.press("c");
-    const countdown = page.getByText(/Closing in/);
+    const countdown = page.getByText(/Closing in/).first();
     await expect(countdown).toBeAttached({ timeout: 20_000 });
     await expect(countdown).not.toHaveAttribute("aria-live", /.*/);
 

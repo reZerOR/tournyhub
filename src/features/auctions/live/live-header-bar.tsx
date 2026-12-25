@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { CloseMode, LiveStatus, LiveTierProgress } from "@/domain/live";
 import { formatCredits } from "./live-theme";
@@ -50,10 +51,10 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
   totalSpentCredits,
 }: LiveHeaderBarProps) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card/90 px-4 py-3.5 shadow-md backdrop-blur-md sm:px-6">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card px-4 py-3.5 sm:px-6">
       {/* Left: Branding, Title, and Lifecycle Status */}
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-neon/40 bg-neon/15 text-neon shadow-sm">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-warning text-warning-foreground">
           <Trophy className="size-5" />
         </div>
 
@@ -62,7 +63,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
             <h1 className="truncate font-display text-base font-bold tracking-tight text-foreground sm:text-lg">
               {lifecycle === "paused" ? "Paused" : "Live Auction"}
             </h1>
-            <span className="py-0.2 rounded-full bg-muted/70 px-2 font-mono text-[10px] text-muted-foreground tabular-nums">
+            <span className="py-0.2 rounded-full bg-muted/70 px-2 font-mono text-xs text-muted-foreground tabular-nums">
               rev {revision}
             </span>
           </div>
@@ -74,20 +75,20 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
                 <span
                   className={cn(
                     "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
-                    lifecycle === "live" ? "bg-emerald-400" : "bg-amber-400",
+                    lifecycle === "live" ? "bg-success" : "bg-warning",
                   )}
                 />
                 <span
                   className={cn(
                     "relative inline-flex size-2 rounded-full",
-                    lifecycle === "live" ? "bg-emerald-500" : "bg-amber-500",
+                    lifecycle === "live" ? "bg-success" : "bg-warning",
                   )}
                 />
               </span>
               <span
                 className={cn(
-                  "text-[11px] font-bold tracking-wider uppercase",
-                  lifecycle === "live" ? "text-emerald-400" : "text-amber-400",
+                  "text-xs font-bold",
+                  lifecycle === "live" ? "text-success" : "text-warning",
                 )}
               >
                 {lifecycle === "live" ? "Live" : "Paused"}
@@ -105,7 +106,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
             <span>·</span>
             <span
               className={cn(
-                "inline-flex items-center gap-1 text-[11px]",
+                "inline-flex items-center gap-1 text-xs",
                 connectionStale
                   ? "font-bold text-destructive"
                   : "text-muted-foreground",
@@ -117,7 +118,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="size-3 text-emerald-400" /> Connected
+                  <ShieldCheck className="size-3 text-success" /> Connected
                 </>
               )}
             </span>
@@ -130,7 +131,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
         {/* Active Tier */}
         {activeTier && (
           <div className="flex flex-col text-left">
-            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <span className="text-xs font-semibold text-muted-foreground">
               Active Tier
             </span>
             <span className="font-display text-xs font-bold text-neon">
@@ -142,7 +143,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
 
         {/* Players In Queue */}
         <div className="flex flex-col text-left">
-          <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <span className="text-xs font-semibold text-muted-foreground">
             In Queue
           </span>
           <span className="font-mono text-xs font-bold text-foreground">
@@ -152,7 +153,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
 
         {/* Sales Done */}
         <div className="flex flex-col text-left">
-          <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <span className="text-xs font-semibold text-muted-foreground">
             Acquisitions
           </span>
           <span className="font-mono text-xs font-bold text-foreground">
@@ -162,7 +163,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
 
         {/* Teams Count */}
         <div className="flex flex-col text-left">
-          <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <span className="text-xs font-semibold text-muted-foreground">
             Teams
           </span>
           <span className="font-mono text-xs font-bold text-foreground">
@@ -171,14 +172,14 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
         </div>
 
         {/* Sound Toggle */}
-        <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-1.5 text-xs">
+        <div className="flex items-center gap-2 rounded-[9px] bg-muted/60 px-2.5 py-1.5 text-xs">
           {soundEnabled ? (
             <Volume2 className="size-4 text-primary" />
           ) : (
             <VolumeX className="size-4 text-muted-foreground" />
           )}
           <label
-            className="cursor-pointer text-[11px] font-medium select-none"
+            className="cursor-pointer text-xs font-medium select-none"
             htmlFor="live-sounds"
           >
             Live sounds (off by default)
@@ -194,7 +195,7 @@ export const LiveHeaderBar = memo(function LiveHeaderBar({
         {/* Manage Auction Link (if organizer and paused) */}
         {role === "organizer" && lifecycle === "paused" && (
           <Link
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+            className={buttonVariants({ size: "sm", variant: "outline" })}
             href={`/app/auctions/${auctionId}/manage`}
           >
             <Settings2 className="size-3.5" />

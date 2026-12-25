@@ -41,7 +41,9 @@ test("a new user can register and sign in with an emailed code", async ({
   await page.getByRole("button", { name: "Verify and sign in" }).click();
 
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open account settings" }),
+  ).toContainText(email);
 });
 
 test("an incorrect code shows an inline error and does not sign in", async ({

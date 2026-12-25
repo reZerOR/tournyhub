@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { ArrowDown, Flame, Gavel, Sparkles, Trophy, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 import type {
@@ -10,7 +11,12 @@ import type {
   LiveSale,
   LiveTeamPublicState,
 } from "@/domain/live";
-import { formatCredits, formatTime, getTeamColor } from "./live-theme";
+import {
+  formatCredits,
+  formatTime,
+  getTeamColor,
+  teamMonogramStyle,
+} from "./live-theme";
 import { LiveCountdown } from "./live-countdown";
 
 interface LiveBiddingChatProps {
@@ -75,21 +81,21 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
   const leadingTeamColor = leadingTeam ? getTeamColor(leadingTeam) : "#10b981";
 
   return (
-    <div className="relative flex h-[600px] flex-col overflow-hidden rounded-2xl border border-border/70 bg-card/80 shadow-lg backdrop-blur-md xl:h-[660px]">
+    <div className="relative flex h-[600px] flex-col overflow-hidden rounded-[14px] bg-card shadow-module xl:h-[660px]">
       {/* Top Header: Sticky Status & Current Leader */}
-      <div className="flex shrink-0 flex-col gap-2 border-b border-border/60 bg-muted/30 p-3.5">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-border p-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="relative flex size-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-success" />
             </span>
-            <span className="font-display text-xs font-bold tracking-wider text-foreground uppercase">
+            <span className="font-display text-xs font-bold text-foreground">
               Live Bidding Stream
             </span>
           </div>
 
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {bids.length} bid{bids.length === 1 ? "" : "s"} this lot
           </span>
         </div>
@@ -101,25 +107,17 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
             style={{
               backgroundColor: leadingTeam
                 ? `${leadingTeamColor}12`
-                : "rgba(255,255,255,0.02)",
+                : "var(--well)",
               borderColor: leadingTeam
                 ? `${leadingTeamColor}40`
                 : "var(--border)",
-              boxShadow: leadingTeam
-                ? `0 0 20px ${leadingTeamColor}15`
-                : "none",
             }}
           >
             <div className="flex min-w-0 items-center gap-2.5">
               {leadingTeam ? (
                 <div
                   className="flex size-8 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold"
-                  style={{
-                    backgroundColor: `${leadingTeamColor}25`,
-                    borderColor: `${leadingTeamColor}60`,
-                    borderWidth: "1.5px",
-                    color: leadingTeamColor,
-                  }}
+                  style={teamMonogramStyle(leadingTeamColor)}
                 >
                   {(leadingTeam.name ?? "T").charAt(0).toUpperCase()}
                 </div>
@@ -131,11 +129,11 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
 
               <div className="flex min-w-0 flex-col">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     {leadingTeam ? "Leading Bid" : "Starting Price"}
                   </span>
                   {activePlayer.tierLabel && (
-                    <span className="py-0.2 rounded bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">
+                    <span className="py-0.2 rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground">
                       {activePlayer.tierLabel}
                     </span>
                   )}
@@ -147,7 +145,7 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
             </div>
 
             <div className="flex shrink-0 flex-col items-end">
-              <span className="font-mono text-base font-bold text-foreground tabular-nums">
+              <span className="font-mono text-base font-bold text-foreground">
                 {formatCredits(
                   currentBid?.amount ?? activePlayer.startingPrice,
                 )}{" "}
@@ -182,7 +180,7 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
       >
         {/* Lot Open Announcement */}
         {activePlayer && (
-          <div className="my-1 flex items-center gap-2.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+          <div className="my-1 flex items-center gap-2.5 rounded-[8px] bg-white/45 px-3 py-2 text-xs text-foreground">
             <Flame className="size-3.5 shrink-0 text-primary" />
             <div className="min-w-0 flex-1">
               <span className="font-semibold">{activePlayer.displayName}</span>{" "}
@@ -225,8 +223,8 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
                 className={cn(
                   "relative flex items-start gap-3 rounded-xl p-3 transition-all duration-200",
                   isLeading
-                    ? "border border-emerald-500/40 bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.12)] ring-1 ring-emerald-500/30"
-                    : "border border-border/50 bg-background/50 hover:bg-background/80",
+                    ? "border border-border bg-warning/25"
+                    : "border border-border bg-white/35",
                 )}
                 key={bid.id}
                 style={{
@@ -236,26 +234,18 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
               >
                 {/* Team Avatar with custom team color */}
                 <div
-                  className="flex size-8 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold shadow-sm select-none"
-                  style={{
-                    backgroundColor: `${teamColor}25`,
-                    borderColor: `${teamColor}60`,
-                    borderWidth: "1.5px",
-                    color: teamColor,
-                  }}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold select-none"
+                  style={teamMonogramStyle(teamColor)}
                 >
                   {teamName.charAt(0).toUpperCase()}
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="truncate text-xs font-bold"
-                      style={{ color: teamColor }}
-                    >
+                    <span className="truncate text-xs font-semibold">
                       {teamName}
                     </span>
-                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                    <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       {formatTime(bid.serverTime)}
                     </span>
                   </div>
@@ -264,39 +254,38 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
                     <span className="text-xs text-muted-foreground">
                       Bid placed:
                     </span>
-                    <span className="font-mono text-sm font-bold text-foreground tabular-nums">
+                    <span className="font-mono text-sm font-bold text-foreground">
                       {bid.amount.toLocaleString()}{" "}
-                      <span className="font-sans text-[10px] font-normal text-muted-foreground">
+                      <span className="font-sans text-xs font-normal text-muted-foreground">
                         cr
                       </span>
                     </span>
                     {isJumpBid && (
-                      <span className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                      <span className="inline-flex items-center gap-1 rounded-[4px] bg-white/70 px-1.5 py-0.5 text-xs font-semibold text-warning">
                         <Zap className="size-3" />
                         JUMP (+{jumpDelta.toLocaleString()})
                       </span>
                     )}
+                    {isLeading && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[4px] bg-warning px-1.5 py-0.5 text-xs font-semibold text-warning-foreground">
+                        <span className="size-1.5 rounded-full bg-foreground" />
+                        LEADING
+                      </span>
+                    )}
                   </div>
                 </div>
-
-                {isLeading && (
-                  <span className="inline-flex shrink-0 animate-pulse items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                    <span className="size-1.5 rounded-full bg-emerald-400" />
-                    LEADING
-                  </span>
-                )}
               </div>
             );
           })
         ) : activePlayer ? (
           <div className="my-auto flex flex-col items-center justify-center gap-2 py-10 text-center text-muted-foreground">
             <div className="flex size-10 items-center justify-center rounded-full bg-muted/40">
-              <Gavel className="size-5 text-muted-foreground/70" />
+              <Gavel className="size-5 text-muted-foreground" />
             </div>
             <p className="text-xs font-medium">
               No bids placed for this player yet.
             </p>
-            <p className="text-[11px] text-muted-foreground/70">
+            <p className="text-xs text-muted-foreground">
               Opening bid starts at{" "}
               <span className="font-mono font-semibold text-foreground">
                 {activePlayer.startingPrice} cr
@@ -305,7 +294,7 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
           </div>
         ) : lastSale ? (
           <div className="my-auto flex flex-col items-center justify-center gap-3 py-10 text-center text-muted-foreground">
-            <div className="flex size-12 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+            <div className="flex size-12 items-center justify-center rounded-full border border-success/20 bg-success/10 text-success">
               <Trophy className="size-6" />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -316,15 +305,15 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
                 {lastSale.playerDisplayName} sold for {lastSale.amount} cr
               </span>
             </div>
-            <span className="text-[11px] text-muted-foreground/70">
+            <span className="text-xs text-muted-foreground">
               Select or offer the next player to open bidding
             </span>
           </div>
         ) : (
           <div className="my-auto flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
-            <Gavel className="size-6 text-muted-foreground/50" />
+            <Gavel className="size-6 text-muted-foreground" />
             <p className="text-xs font-medium">Ready to start bidding</p>
-            <p className="text-[11px] text-muted-foreground/70">
+            <p className="text-xs text-muted-foreground">
               Offer a player to open the live bidding arena
             </p>
           </div>
@@ -333,14 +322,14 @@ export const LiveBiddingChat = memo(function LiveBiddingChat({
 
       {/* Floating Jump to Latest Button */}
       {isScrolledUp && (
-        <button
-          className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-md transition-transform hover:scale-105 active:scale-95"
+        <Button
+          className="absolute bottom-3 left-1/2 -ml-17"
           onClick={scrollToBottom}
           type="button"
         >
           <ArrowDown className="size-3.5" />
           <span>Jump to Latest Bid</span>
-        </button>
+        </Button>
       )}
     </div>
   );

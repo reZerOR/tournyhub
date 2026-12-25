@@ -7,12 +7,12 @@ import type { CloseMode, RulesMode } from "@/domain/auction";
 
 /*
   A mode chooser, not a pair of radio buttons: each option states what it
-  changes in the monospace register the rest of the console uses, so the
+  changes in the short factual register the rest of the console uses, so the
   difference between two options can be read without a sentence explaining
   either one.
 */
 const optionCardClassName =
-  "h-auto min-h-14 w-full flex-col items-stretch gap-1.5 rounded-lg p-3 text-left whitespace-normal aria-pressed:border-neon/60 aria-pressed:bg-neon/10 aria-pressed:text-foreground";
+  "h-auto w-full flex-col items-stretch gap-1 rounded-[9px] px-3 py-2.5 text-left whitespace-normal aria-pressed:bg-white aria-pressed:text-foreground aria-pressed:outline-2 aria-pressed:-outline-offset-1 aria-pressed:outline-primary";
 
 function OptionLabel({
   children,

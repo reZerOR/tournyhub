@@ -7,7 +7,6 @@ import {
   type ColumnDef,
   type ColumnFiltersState,
   type SortingState,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -51,12 +50,14 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { normalizeDisplayName } from "@/domain/player-entry";
+import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type {
   SerializedCustomPlayerField,
   SerializedPlayerEntry,
@@ -109,7 +110,9 @@ export function PlayerTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -146,7 +149,9 @@ export function PlayerTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -174,7 +179,9 @@ export function PlayerTable({
           return (
             <Button
               className="-ml-2 h-8 px-2 font-semibold hover:text-foreground"
-              onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+              onClick={() =>
+                column.toggleSorting(column.getIsSorted() === "asc")
+              }
               size="sm"
               variant="ghost"
             >
@@ -222,7 +229,7 @@ export function PlayerTable({
           );
         },
         cell: ({ row }) => (
-          <div className="text-right font-mono tabular-nums text-muted-foreground">
+          <div className="text-right font-mono text-muted-foreground tabular-nums">
             {row.original.startingPriceOverride ?? "—"}
           </div>
         ),
@@ -251,7 +258,7 @@ export function PlayerTable({
                 const val = row.original.customValues[field.id];
                 if (!val) return null;
                 return (
-                  <li key={field.id} className="truncate max-w-xs">
+                  <li key={field.id} className="max-w-xs truncate">
                     <span className="font-medium text-foreground/80">
                       {field.label}:
                     </span>{" "}
@@ -320,9 +327,7 @@ export function PlayerTable({
   // Apply role filter to data
   const filteredData = React.useMemo(() => {
     if (roleFilter === "all") return entries;
-    return entries.filter(
-      (entry) => (entry.role?.trim() || "") === roleFilter,
-    );
+    return entries.filter((entry) => (entry.role?.trim() || "") === roleFilter);
   }, [entries, roleFilter]);
 
   const table = useReactTable({
@@ -361,8 +366,9 @@ export function PlayerTable({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[14rem] sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Filter Players"
               className="pl-8"
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder="Filter players by name, role, ID..."
@@ -422,6 +428,7 @@ export function PlayerTable({
       {/* Table */}
       <div className="overflow-hidden rounded-lg border border-border/70">
         <Table>
+          <TableCaption className="sr-only">Player Entries</TableCaption>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -429,7 +436,7 @@ export function PlayerTable({
                   <TableHead key={header.id}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : renderTemplate(
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
@@ -444,7 +451,7 @@ export function PlayerTable({
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
-                      {flexRender(
+                      {renderTemplate(
                         cell.column.columnDef.cell,
                         cell.getContext(),
                       )}
@@ -468,7 +475,8 @@ export function PlayerTable({
                           You haven&apos;t added any Player Entries yet.
                         </EmptyTitle>
                         <EmptyDescription>
-                          Import a CSV or XLSX file, or click &quot;Add Player&quot; to add entries.
+                          Import a CSV or XLSX file, or click &quot;Add
+                          Player&quot; to add entries.
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
@@ -538,7 +546,11 @@ export function PlayerTable({
                 onValueChange={(val) => val && table.setPageSize(Number(val))}
                 value={String(table.getState().pagination.pageSize)}
               >
-                <SelectTrigger aria-label="Rows per page" className="h-7 w-16" size="sm">
+                <SelectTrigger
+                  aria-label="Rows per page"
+                  className="h-7 w-16"
+                  size="sm"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

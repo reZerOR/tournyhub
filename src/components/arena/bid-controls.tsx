@@ -52,7 +52,7 @@ function BidConsole({
       className="arena-panel flex flex-col gap-4 rounded-xl p-4"
     >
       <div className="flex items-baseline justify-between">
-        <span className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
+        <span className="text-xs font-semibold text-muted-foreground">
           Current bid
         </span>
         <span className="font-mono text-sm text-muted-foreground">
@@ -61,12 +61,10 @@ function BidConsole({
       </div>
 
       <div className="arena-glow rounded-lg p-4 text-center">
-        <div className="text-xs tracking-[0.18em] text-neon uppercase">
-          Your bid
-        </div>
+        <div className="text-xs text-neon">Your bid</div>
         <div
           data-slot="bid-amount"
-          className="arena-text-glow font-display text-4xl font-semibold text-foreground"
+          className="font-display text-4xl font-semibold text-foreground"
         >
           {formatCredits(nextBid)} cr
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 
 interface LiveCountdownProps {
   closeDeadline: string | null;
@@ -12,6 +12,31 @@ interface LiveCountdownProps {
   warningDeadline: string | null;
 }
 
+const TICK_MS = 250;
+
+function subscribeToClock(onTick: () => void): () => void {
+  const interval = setInterval(onTick, TICK_MS);
+  return () => clearInterval(interval);
+}
+
+function subscribeToNothing(): () => void {
+  return () => {};
+}
+
+/**
+ * The current time, rounded down so that it is stable between ticks. It is read
+ * on every render instead of being remembered, so a deadline that arrives long
+ * after the console opened is never measured from an old time.
+ */
+function readClock(): number {
+  return Math.floor(Date.now() / TICK_MS) * TICK_MS;
+}
+
+/** The server has no time the browser could agree with while hydrating. */
+function readServerClock(): null {
+  return null;
+}
+
 export const LiveCountdown = memo(function LiveCountdown({
   closeDeadline,
   clockOffsetMs,
@@ -21,18 +46,17 @@ export const LiveCountdown = memo(function LiveCountdown({
   onExpired,
   warningDeadline,
 }: LiveCountdownProps) {
-  const [now, setNow] = useState(() => Date.now());
   const notifiedDeadline = useRef<string | null>(null);
   const deadline = warningDeadline ?? closeDeadline;
-  const remaining = deadline
-    ? Math.max(0, (Date.parse(deadline) - (now - clockOffsetMs)) / 1000)
-    : null;
-
-  useEffect(() => {
-    if (!deadline) return;
-    const interval = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(interval);
-  }, [deadline]);
+  const now = useSyncExternalStore<null | number>(
+    deadline ? subscribeToClock : subscribeToNothing,
+    readClock,
+    readServerClock,
+  );
+  const remaining =
+    deadline && now !== null
+      ? Math.max(0, (Date.parse(deadline) - (now - clockOffsetMs)) / 1000)
+      : null;
 
   useEffect(() => {
     if (remaining === null || remaining > 0 || !deadline || !onExpired) return;
@@ -44,24 +68,24 @@ export const LiveCountdown = memo(function LiveCountdown({
   if (compact) {
     if (finalizing || remaining === 0)
       return (
-        <span className="animate-pulse text-[10px] font-semibold text-emerald-400">
+        <span className="animate-pulse text-xs font-semibold text-success">
           Finalizing Sale…
         </span>
       );
     if (warningDeadline && remaining !== null)
       return (
-        <span className="animate-pulse text-[10px] font-bold text-amber-400">
+        <span className="animate-pulse text-xs font-bold text-warning">
           Closing in {remaining.toFixed(1)}s
         </span>
       );
     if (closeDeadline && remaining !== null && remaining <= 5)
       return (
-        <span className="animate-pulse text-[10px] font-bold text-amber-400">
+        <span className="animate-pulse text-xs font-bold text-warning">
           Anti-Snipe: {remaining.toFixed(1)}s
         </span>
       );
     return fallbackLabel ? (
-      <span className="text-[10px] text-muted-foreground">{fallbackLabel}</span>
+      <span className="text-xs text-muted-foreground">{fallbackLabel}</span>
     ) : null;
   }
 
@@ -70,14 +94,14 @@ export const LiveCountdown = memo(function LiveCountdown({
     return (
       <p
         aria-live="assertive"
-        className="text-sm font-bold text-emerald-400 sm:text-base"
+        className="text-sm font-bold text-success sm:text-base"
         role="status"
       >
         Finalizing…
       </p>
     );
   return warningDeadline ? (
-    <p className="animate-pulse text-sm font-bold text-amber-400 tabular-nums sm:text-base">
+    <p className="animate-pulse text-sm font-bold text-warning tabular-nums sm:text-base">
       Closing in {remaining.toFixed(1)}s
     </p>
   ) : (

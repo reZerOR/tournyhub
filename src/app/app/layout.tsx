@@ -55,7 +55,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <AppSidebar administrator={administrator} user={session.user} />
 
       <SidebarInset className="app-shell flex min-h-svh min-w-0 flex-col bg-background">
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/70 px-4 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-40 flex h-12 items-center justify-between gap-3 border-b border-border bg-background px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <SidebarTrigger aria-label="Toggle sidebar" />
             <div className="min-w-0">
@@ -72,7 +72,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             <Link
               aria-label="Open account settings"
               className={buttonVariants({
-                className: "h-10 max-w-52 justify-start gap-2 px-2",
+                className:
+                  "h-9 max-w-52 justify-start gap-2 px-2 text-foreground",
                 variant: "ghost",
               })}
               href="/app/account"

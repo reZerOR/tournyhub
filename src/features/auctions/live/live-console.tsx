@@ -77,7 +77,7 @@ import { LiveOrganizerTools } from "./live-organizer-tools";
 import { LivePlayerDetailsDialog } from "./live-player-details-dialog";
 import { LivePlayersPanel } from "./live-players-panel";
 import { LiveRosterPanel } from "./live-roster-panel";
-import { formatCredits, getTeamColor } from "./live-theme";
+import { formatCredits, getTeamColor, teamMonogramStyle } from "./live-theme";
 import { useLiveSync } from "./use-live-sync";
 
 /**
@@ -210,7 +210,7 @@ export function LiveConsole({
     [accept],
   );
 
-  const { realtimeConnected, syncing } = useLiveSync({
+  const { realtimeConnected, resync, syncing } = useLiveSync({
     auctionId,
     revision: snapshot.revision,
     applyDelta,
@@ -283,6 +283,13 @@ export function LiveConsole({
         const payload = await action;
         if (payload.snapshot) {
           accept(payload.snapshot);
+        } else if (payload.delta) {
+          // The Broadcast of the same change may have arrived first.
+          if (
+            payload.delta.revision > previousSnapshot.current.revision &&
+            !applyDelta(payload.delta)
+          )
+            resync();
         } else if (options.completing) {
           setFinished(true);
         }
@@ -312,7 +319,7 @@ export function LiveConsole({
         setPending(false);
       }
     },
-    [accept],
+    [accept, applyDelta, resync],
   );
 
   /**
@@ -796,7 +803,7 @@ export function LiveConsole({
       {notice && (
         <p
           aria-live="polite"
-          className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-400 shadow-sm"
+          className="rounded-[10px] bg-success/10 px-3 py-2 text-sm font-medium text-success"
           role="status"
         >
           {notice}
@@ -815,17 +822,17 @@ export function LiveConsole({
         {/* Column 1: The Spotlight Stage & Bidding Controls (5 cols on lg, 5 on xl) */}
         <div className="flex flex-col gap-5 lg:col-span-6 xl:col-span-5">
           {/* Main Stage Spotlight Card */}
-          <Card className="relative overflow-hidden border-border/80 bg-card/90 shadow-xl">
+          <Card className="relative overflow-hidden">
             <CardHeader className="border-b border-border/50 pb-3">
               <div className="flex items-center justify-between gap-3">
                 <CardTitle
                   aria-level={2}
                   role="heading"
-                  className="text-xl font-bold tracking-tight sm:text-2xl"
+                  className="text-[0.9375rem] font-semibold"
                 >
                   {snapshot.lifecycle === "paused" ? "Paused" : "Live Auction"}
                 </CardTitle>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                <span className="font-mono text-xs text-muted-foreground">
                   Revision {snapshot.revision}
                 </span>
               </div>
@@ -843,7 +850,7 @@ export function LiveConsole({
                   <div className="flex items-center gap-3.5">
                     <button
                       type="button"
-                      className="flex size-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl font-display text-xl font-black shadow-md transition-transform hover:scale-105 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:size-16 sm:text-2xl"
+                      className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-xl font-bold transition-transform duration-150 ease-key active:scale-[0.97]"
                       onClick={() =>
                         setDetailsPlayer({
                           customFields: activePlayer.customFields ?? [],
@@ -859,35 +866,26 @@ export function LiveConsole({
                           tierLabel: activePlayer.tierLabel,
                         })
                       }
-                      style={{
-                        backgroundColor: leadingTeam
-                          ? `${leadingTeamColor}20`
-                          : "rgba(var(--primary), 0.15)",
-                        borderColor: leadingTeam
-                          ? `${leadingTeamColor}70`
-                          : "var(--primary)",
-                        borderWidth: "2px",
-                        color: leadingTeam
-                          ? leadingTeamColor
-                          : "var(--primary)",
-                      }}
+                      style={teamMonogramStyle(
+                        leadingTeam ? leadingTeamColor : "#232220",
+                      )}
                       title="Click to view player details"
                     >
                       {activePlayer.displayName.charAt(0).toUpperCase()}
                     </button>
 
                     <div className="flex min-w-0 flex-col">
-                      <span className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                      <span className="text-xs font-medium text-muted-foreground">
                         Active Player
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl lg:text-3xl">
+                        <h2 className="truncate font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                           {activePlayer.displayName}
                         </h2>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-6 gap-1 rounded-lg border-border/70 bg-muted/30 px-2 text-[11px] hover:bg-muted/60"
+
                           onClick={() =>
                             setDetailsPlayer({
                               customFields: activePlayer.customFields ?? [],
@@ -931,30 +929,30 @@ export function LiveConsole({
 
                   {/* Price Board: 3 Elevated Columns */}
                   <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                    <div className="flex flex-col gap-0.5 rounded-xl border border-border/60 bg-muted/20 p-2.5">
-                      <span className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                    <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted/50 p-2.5">
+                      <span className="text-xs font-medium text-muted-foreground">
                         Starting
                       </span>
-                      <span className="font-mono text-base font-bold text-muted-foreground tabular-nums">
+                      <span className="font-mono text-base font-bold text-muted-foreground">
                         {formatCredits(activePlayer.startingPrice)}
                       </span>
                     </div>
 
                     <div
-                      className="flex flex-col gap-0.5 rounded-xl border p-2.5 shadow-sm transition-all"
+                      className="flex flex-col gap-0.5 rounded-xl border p-2.5 transition-all"
                       style={{
                         backgroundColor: leadingTeam
                           ? `${leadingTeamColor}18`
-                          : "rgba(255,255,255,0.03)",
+                          : "var(--key)",
                         borderColor: leadingTeam
                           ? `${leadingTeamColor}60`
                           : "var(--border)",
                       }}
                     >
-                      <span className="flex items-center justify-center gap-1 text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
-                        <Crown className="size-3 text-emerald-400" /> Current
+                      <span className="flex items-center justify-center gap-1 text-xs font-bold text-success">
+                        <Crown className="size-3 text-success" /> Current
                       </span>
-                      <span className="font-mono text-xl font-black tracking-tight text-foreground tabular-nums sm:text-2xl">
+                      <span className="font-mono text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                         {formatCredits(
                           snapshot.currentBid?.amount ??
                             activePlayer.startingPrice,
@@ -962,11 +960,11 @@ export function LiveConsole({
                       </span>
                     </div>
 
-                    <div className="flex flex-col gap-0.5 rounded-xl border border-border/60 bg-muted/20 p-2.5">
-                      <span className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                    <div className="flex flex-col gap-0.5 rounded-[10px] bg-muted/50 p-2.5">
+                      <span className="text-xs font-medium text-muted-foreground">
                         Next Bid
                       </span>
-                      <span className="font-mono text-base font-bold text-foreground tabular-nums">
+                      <span className="font-mono text-base font-bold text-foreground">
                         {formatCredits(nextBid)}
                       </span>
                     </div>
@@ -978,7 +976,7 @@ export function LiveConsole({
                     style={{
                       backgroundColor: leadingTeam
                         ? `${leadingTeamColor}14`
-                        : "rgba(255,255,255,0.02)",
+                        : "var(--well)",
                       borderColor: leadingTeam
                         ? `${leadingTeamColor}50`
                         : "var(--border)",
@@ -988,12 +986,7 @@ export function LiveConsole({
                       {leadingTeam ? (
                         <div
                           className="flex size-9 shrink-0 items-center justify-center rounded-xl font-display text-xs font-bold shadow-xs"
-                          style={{
-                            backgroundColor: `${leadingTeamColor}30`,
-                            borderColor: `${leadingTeamColor}70`,
-                            borderWidth: "1.5px",
-                            color: leadingTeamColor,
-                          }}
+                          style={teamMonogramStyle(leadingTeamColor)}
                         >
                           {(leadingTeam.name ?? "T").charAt(0).toUpperCase()}
                         </div>
@@ -1004,7 +997,7 @@ export function LiveConsole({
                       )}
 
                       <div className="flex min-w-0 flex-col">
-                        <span className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                        <span className="text-xs font-medium text-muted-foreground">
                           Leading Team
                         </span>
                         <span className="truncate text-sm font-bold text-foreground">
@@ -1016,8 +1009,8 @@ export function LiveConsole({
                     </div>
 
                     {leadingTeam && (
-                      <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-400">
-                        <Trophy className="size-3.5 text-emerald-400" />
+                      <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-success">
+                        <Trophy className="size-3.5 text-success" />
                         <span>Holding Lead</span>
                       </span>
                     )}
@@ -1031,7 +1024,7 @@ export function LiveConsole({
                   <p className="text-sm font-semibold text-muted-foreground">
                     No Active Player.
                   </p>
-                  <p className="text-xs text-muted-foreground/70">
+                  <p className="text-xs text-muted-foreground">
                     {lastCommittedSale
                       ? `Last Sale: ${lastCommittedSale.playerDisplayName} for ${lastCommittedSale.amount} cr.`
                       : "Awaiting next lot."}
@@ -1053,7 +1046,7 @@ export function LiveConsole({
                     className={
                       connectionStale
                         ? "font-bold text-destructive"
-                        : "font-medium text-emerald-400"
+                        : "font-medium text-success"
                     }
                   >
                     {connectionStale ? "Reconnecting…" : "Live"}
@@ -1064,7 +1057,7 @@ export function LiveConsole({
                   <span
                     className={
                       controlsReady
-                        ? "font-medium text-emerald-400"
+                        ? "font-medium text-success"
                         : "font-bold text-destructive"
                     }
                   >
@@ -1073,7 +1066,7 @@ export function LiveConsole({
                 </span>
                 <span>
                   Current price:{" "}
-                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                  <span className="font-mono font-semibold text-foreground">
                     {snapshot.currentBid?.amount ??
                       activePlayer?.startingPrice ??
                       "—"}
@@ -1085,14 +1078,14 @@ export function LiveConsole({
                 </span>
                 <span>
                   Next Bid:{" "}
-                  <span className="font-mono font-semibold text-foreground tabular-nums">
+                  <span className="font-mono font-semibold text-foreground">
                     {nextBid ?? "—"}
                   </span>
                 </span>
               </div>
 
               {snapshot.lifecycle === "paused" && (
-                <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2.5 text-xs font-medium text-amber-400/90">
+                <p className="rounded-[10px] bg-warning/30 p-2.5 text-xs font-medium text-foreground">
                   The Auction is paused. Bidding is suspended. The Active Player
                   and the leading Bid are preserved.
                 </p>
@@ -1102,12 +1095,12 @@ export function LiveConsole({
 
           {/* Representative Action Console Card */}
           {role === "representative" && (
-            <Card className="border-border/80 bg-card/90 shadow-lg">
+            <Card>
               <CardHeader className="pb-3">
                 <CardTitle
                   aria-level={2}
                   role="heading"
-                  className="text-lg font-bold"
+                  className="text-[0.9375rem] font-semibold"
                 >
                   Your Team
                 </CardTitle>
@@ -1120,7 +1113,9 @@ export function LiveConsole({
                 {canBid ? (
                   <>
                     <Button
-                      className="h-13 text-base font-bold shadow-lg transition-transform active:scale-[0.98] sm:text-lg"
+                      className="w-full"
+                      size="xl"
+                      variant="bid"
                       disabled={pending}
                       onClick={() =>
                         void submitBid((current) => current.nextBidAmount)
@@ -1131,12 +1126,12 @@ export function LiveConsole({
                       Bid {nextBid}
                     </Button>
 
-                    <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/20 p-3">
+                    <div className="flex flex-col gap-2 rounded-[10px] bg-muted/50 p-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           Custom Jump Bid
                         </span>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           Min:{" "}
                           <span className="font-mono font-bold text-foreground">
                             {nextBid} cr
@@ -1146,15 +1141,16 @@ export function LiveConsole({
 
                       <div className="flex flex-wrap gap-1.5">
                         {[100, 500, 1000, 2500].map((inc) => (
-                          <button
+                          <Button
                             key={inc}
                             type="button"
                             onClick={() => handleAddChip(inc)}
                             disabled={pending}
-                            className="cursor-pointer rounded-lg border border-border/80 bg-background/80 px-2.5 py-1 font-mono text-xs font-medium text-foreground transition-all hover:bg-muted/80 active:scale-95 disabled:opacity-50"
+                            size="sm"
+                            variant="secondary"
                           >
                             +{inc.toLocaleString()}
-                          </button>
+                          </Button>
                         ))}
                       </div>
 
@@ -1174,7 +1170,7 @@ export function LiveConsole({
                           placeholder={`Min: ${nextBid}`}
                           disabled={pending}
                           className={cn(
-                            "h-10 font-mono text-sm",
+                            "font-mono",
                             (isCustomBelowMin || isCustomExceedingBudget) &&
                               "border-destructive focus-visible:ring-destructive",
                           )}
@@ -1184,8 +1180,8 @@ export function LiveConsole({
                           type="button"
                           disabled={!canSubmitCustom}
                           onClick={handlePlaceCustomBid}
-                          className="h-10 shrink-0 px-4 font-semibold"
-                          variant="secondary"
+                          className="shrink-0"
+                          variant="outline"
                         >
                           {pending && <Spinner className="mr-1.5" />}
                           Bid Custom
@@ -1193,12 +1189,12 @@ export function LiveConsole({
                       </div>
 
                       {isCustomBelowMin && (
-                        <p className="text-[11px] font-medium text-amber-400">
+                        <p className="text-xs font-medium text-warning">
                           Minimum bid is now {nextBid} cr.
                         </p>
                       )}
                       {isCustomExceedingBudget && (
-                        <p className="text-[11px] font-medium text-destructive">
+                        <p className="text-xs font-medium text-destructive">
                           Exceeds your remaining Budget (
                           {snapshot.you.remainingBudget} cr).
                         </p>
@@ -1224,9 +1220,9 @@ export function LiveConsole({
 
           {/* Special Remaining Tier Player Resolution */}
           {showRemainingResolution && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-primary/40 bg-primary/10 p-4 shadow-sm">
+            <div className="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-module">
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+                <span className="text-xs font-semibold text-primary">
                   Last Player in {activeTier.label}
                 </span>
                 <p className="text-sm font-medium">
@@ -1287,12 +1283,12 @@ export function LiveConsole({
 
           {/* Organizer Primary Controls */}
           {role === "organizer" && (
-            <Card className="border-border/80 bg-card/90 shadow-md">
+            <Card>
               <CardHeader className="pb-3">
                 <CardTitle
                   aria-level={2}
                   role="heading"
-                  className="text-lg font-bold"
+                  className="text-[0.9375rem] font-semibold"
                 >
                   Organizer controls
                 </CardTitle>
@@ -1315,7 +1311,7 @@ export function LiveConsole({
                       }
                       size="sm"
                       type="button"
-                      variant="secondary"
+                      variant="outline"
                     >
                       <Pause className="mr-1 size-3.5" /> Pause Auction
                     </Button>
@@ -1405,10 +1401,7 @@ export function LiveConsole({
                       onValueChange={(val) => setSelectedPlayerId(val ?? "")}
                       value={selectedPlayerId}
                     >
-                      <SelectTrigger
-                        className="h-9 w-full text-xs"
-                        id="live-player"
-                      >
+                      <SelectTrigger className="w-full" id="live-player">
                         <SelectValue placeholder="Choose a Player">
                           {(val: string | null) =>
                             val
@@ -1477,7 +1470,6 @@ export function LiveConsole({
                         onChange={(e) => setReturnReason(e.target.value)}
                         placeholder="Reason to return player"
                         value={returnReason}
-                        className="h-9 text-xs"
                       />
                     </Field>
                     <Button

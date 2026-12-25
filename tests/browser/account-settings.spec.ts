@@ -37,7 +37,7 @@ test("a User can update a persistent account profile", async ({ page }) => {
   await signIn(page, uniqueEmail("profile"));
   await page.getByRole("link", { exact: true, name: "Account" }).click();
   await expect(page).toHaveURL(/\/app\/account$/);
-  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(page.getByRole("heading", { name: "Preferences" })).toHaveCount(
     0,
   );
@@ -45,13 +45,16 @@ test("a User can update a persistent account profile", async ({ page }) => {
   await page.getByLabel("Display name").fill("Tournament Director");
   await page.getByRole("button", { name: "Save profile" }).click();
 
-  await expect(page.getByRole("status")).toHaveText("Profile updated.");
-  await expect(page.locator("html")).toHaveClass(/dark/);
+  // Loading spinners are statuses too, so pick the message out by its text.
+  await expect(
+    page.getByRole("status").filter({ hasText: "Profile updated." }),
+  ).toBeVisible();
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
   await page.reload();
   await expect(page.getByLabel("Display name")).toHaveValue(
     "Tournament Director",
   );
-  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
 test("a User can inspect sessions and sign out every session", async ({

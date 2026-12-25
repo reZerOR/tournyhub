@@ -38,7 +38,7 @@ const stateVariant: Record<
 const stateRail: Record<LifecycleState, string> = {
   Draft: "before:bg-muted-foreground/40",
   Ready: "before:bg-roster",
-  Live: "before:bg-neon before:shadow-[0_0_18px_-2px_color-mix(in_oklab,var(--neon)_70%,transparent)]",
+  Live: "before:bg-neon",
   Paused: "before:bg-warning",
   Completed: "before:bg-success",
   Cancelled: "before:bg-destructive",
@@ -67,14 +67,14 @@ function AuctionStatusCard({
         "before:absolute before:top-3 before:bottom-3 before:left-0 before:w-1 before:rounded-r-full",
         stateRail[state],
         interactive &&
-          "hover:border-neon/40 hover:shadow-[0_0_24px_-10px_color-mix(in_oklab,var(--neon)_70%,transparent)] focus-visible:ring-2 focus-visible:ring-ring/50",
+          "hover:bg-white focus-visible:ring-2 focus-visible:ring-ring/50",
         !interactive && "cursor-default",
         className,
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="font-display text-xs tracking-[0.18em] text-muted-foreground uppercase">
+          <span className="font-display text-xs text-muted-foreground">
             {game}
           </span>
           <span className="font-display text-lg font-semibold">{title}</span>

@@ -101,7 +101,7 @@ export function ReadinessView({
                     <StationLamp
                       state={group === "feasibility" ? "blocked" : "pending"}
                     />
-                    <span className="text-[0.7rem] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       {GROUP_LABELS[group]}
                     </span>
                   </span>
@@ -124,7 +124,7 @@ export function ReadinessView({
                     className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
                     key={`${warning.group}-${index}`}
                   >
-                    <span className="text-balance text-warning/90">
+                    <span className="text-balance text-warning">
                       {warning.message}
                     </span>
                     <Link

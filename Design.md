@@ -1,148 +1,84 @@
-# TournyHub Design System
+# TournyHub Design System: Keycap
 
-> _"The interface is the field of play."_
+> _"Every action is a key you can feel."_
 
-TournyHub is a live player auction platform. Every visual decision here is
-made so that Organizers running a Draft, Team Reps bidding in a Live Auction,
-and Team Captains reviewing Final Results feel like they are standing on
-the same lit stage — not reading a spreadsheet.
+TournyHub is a live player auction platform. The interface is a physical
+console: putty housing, raised modules that hold the work, sunk wells for
+typing, and keys that move when you press them. A Bid is a commitment, so the
+control that makes it should never leave anyone wondering if it registered.
 
-The reference image is `public/background.png`. The permanent dark canvas is
-the arena; the royal blue and electric cyan accents are the stage lights;
-the slanted panels, neon-rimmed badges, and trophy centerpiece are the
-visual vocabulary every surface borrows from.
+It is one permanent light theme. There is no dark variant and no theme switch.
 
 ---
 
-## 1. Brand foundations
+## 1. Foundations
 
-### 1.1 Voice
+### 1.1 Principles
 
-- **Dramatic but readable.** The hero glows, but a Bid amount in the middle
-  of a Live console must be legible at 16:9 from a laptop across the room.
-- **Sporting, not gamer.** Avoid sci-fi HUD patterns (hex grids, monospace
-  scanlines). Use stadium tropes: pennant banners, spotlights, trophies,
-  team crests.
-- **Fairness is the product.** When an action affects the outcome of an
-  Auction, it earns a richer surface. A 200-credit bid change can be a
-  quiet row update; a Forced Assignment earns an alert.
+- **Press means press.** Every Button has an edge and 2px of travel.
+- **Compact by default.** Controls are 28px and rows are 32px. Setup is worked
+  in for an hour at a time and Live needs everything in view.
+- **One action colour.** Tomato is the action. Yellow is what is live now.
+- **Teams bring the colour.** Team colours appear as solid caps and edges; the
+  console around them stays putty.
 
 ### 1.2 Domain terms
 
-The design follows the vocabulary in `CONTEXT.md`. Surfaces are named for
-their Auction lifecycle state (`Draft`, `Ready`, `Live`, `Paused`,
-`Completed`, `Cancelled`) and for the actor's role (`Organizer`,
-`Team Representative`, `Platform Administrator`, `User`).
+Follow the vocabulary in `CONTEXT.md`. Name surfaces for their lifecycle state
+(`Draft`, `Ready`, `Live`, `Paused`, `Completed`, `Cancelled`) and the actor's
+role. Avoid "bidding room" and "host mode".
 
-Avoid "bidding room", "host mode", "winner" framing. Use **Auction**,
-**Live**, **Completed**, **Champion**.
+### 1.3 Colour
 
-### 1.3 Color roles
+All colours are tokens in `src/app/globals.css`. Never hardcode a hex value in
+a component, except a Team's own stored colour.
 
-The palette has six roles. Every component must pick from these, not raw
-OKLCH values.
+| Token                   | Value     | Use                                      |
+| ----------------------- | --------- | ---------------------------------------- |
+| `--background`          | `#d9d7d2` | The housing: page ground                 |
+| `--card`                | `#e8e6e1` | A raised module                          |
+| `--popover`             | `#f5f3ef` | Dialogs, menus, sheets                   |
+| `--key` / `--key-edge`  | `#faf9f6` | A key's face and its edge                |
+| `--key-soft`            | `#cbc8c1` | The face of a secondary key              |
+| `--well`                | `#f3f1ec` | Inside of a text field                   |
+| `--muted`               | `#cfccc6` | Sunk tracks: tabs, segments, meters      |
+| `--foreground`          | `#232220` | Ink                                      |
+| `--muted-foreground`    | `#53504a` | Quiet text. Do not lower its opacity     |
+| `--primary`             | `#d63a17` | Tomato fill: the action                  |
+| `--warning`             | `#ffcb2e` | Yellow fill: live, leading, needs a look |
+| `--destructive`         | `#a81f09` | Label of a key that removes something    |
+| `--roster`, `--success` | greens    | Ready, connected, completed              |
 
-| Role        | Token                 | Purpose                                               |
-| ----------- | --------------------- | ----------------------------------------------------- |
-| Canvas      | `--background`        | The permanent deep-navy arena floor.                  |
-| Foreground  | `--foreground`        | Type and icon strokes.                                |
-| Brand       | `--primary`           | Royal blue. Used for primary actions and brand marks. |
-| Stage light | `--neon`              | Electric cyan. Hot accents, live state, glows.        |
-| Money       | `--bid`               | Magenta-violet. Used exclusively for Bid amounts.     |
-| Health      | `--roster`            | Teal. Roster health, completion state, success soft.  |
-| Caution     | `--warning`           | Amber. Paused states, near-limit warnings.            |
-| Danger      | `--destructive`       | Coral red. Cancelled auctions, rejected bids.         |
-| Trophy      | `--warning`/`--arena` | Reserved for Completed Auctions and Champions.        |
-| Spotlight   | `--spotlight`         | Deepest neutral. Backdrop for LiveAuctionStage.       |
+Tomato and yellow are too light to read as text on putty. `text-primary`,
+`text-neon`, `text-bid` and `text-warning` therefore resolve to darker inks
+(`--primary-ink`, `--warning-ink`), while the matching `bg-*` keep the fill.
 
-### 1.4 Color tokens
+`neon`, `bid`, `arena-*` and `spotlight` are names kept from the previous
+system so callers did not have to change. They now point at these tokens.
 
-All colors are defined in `src/app/globals.css` as one permanent OKLCH dark
-palette. Never hardcode hex; always reference a token through Tailwind
-utilities (`bg-neon`, `text-bid`, etc.).
+### 1.4 Type
 
-#### Permanent dark palette
+Onest throughout. `text-sm` is 13px and is the interface size; `text-xs` is
+12px and is the floor. Titles are semibold in sentence case. No tracked
+capitals and no monospace: add `tabular-nums` only where digits change in place
+or line up in a column, because a large price reads better without it.
 
-| Token           | OKLCH                   | Use                         |
-| --------------- | ----------------------- | --------------------------- |
-| `--background`  | `oklch(0.13 0.025 260)` | Deep navy canvas            |
-| `--foreground`  | `oklch(0.96 0.01 240)`  | Body type                   |
-| `--primary`     | `oklch(0.78 0.13 235)`  | Electric cyan (royal stage) |
-| `--neon`        | `oklch(0.84 0.09 235)`  | Hotter cyan for glows       |
-| `--bid`         | `oklch(0.78 0.12 295)`  | Magenta-violet              |
-| `--roster`      | `oklch(0.78 0.14 175)`  | Teal                        |
-| `--warning`     | `oklch(0.82 0.15 75)`   | Amber                       |
-| `--destructive` | `oklch(0.8 0.11 22)`    | Coral red                   |
-| `--spotlight`   | `oklch(0.05 0.02 260)`  | Stage backdrop              |
+### 1.5 Shape, spacing and elevation
 
-TournyHub renders only this dark palette. `<html>` always carries `.dark` so
-Tailwind dark variants remain compatible, while `:root` holds the same dark
-tokens as a fallback. There is no appearance toggle or User-specific light
-mode. Public authentication and authenticated pages share the arena canvas.
-
-### 1.5 Typography
-
-| Family  | CSS var          | Source     | Use                                   |
-| ------- | ---------------- | ---------- | ------------------------------------- |
-| Display | `--font-display` | Geist Sans | Headlines, auction names, banner text |
-| Sans    | `--font-sans`    | Geist Sans | Body, buttons, controls               |
-| Mono    | `--font-mono`    | Geist Mono | Bid amounts, Credit display, IDs      |
-
-Display inherits `--font-sans` for tighter tracking, and shifts to
-`--font-display` (Geist with display tracking) when set. Body
-text uses 16px, line-height 1.6, measure 64–72ch.
-
-#### Hierarchy (Rule of 3)
-
-Every text block has exactly three levels — **hook**, **bridge**, **detail**.
-Auction status headers use:
-
-- **Hook** — `text-display text-2xl` auction name
-- **Bridge** — `text-xs tracking-[0.18em] uppercase` lifecycle + game
-- **Detail** — `text-sm text-muted-foreground` team count, scheduled time
-
-### 1.6 Spacing (1-4-9 rhythm)
-
-| Unit | Value | Where                                      |
-| ---- | ----- | ------------------------------------------ |
-| 1    | 4px   | Icon padding, inline gaps, button internal |
-| 4    | 16px  | Paragraph, card padding, component gap     |
-| 9    | 36px  | Section breaks, hero blocks, major shifts  |
-
-Tailwind's default scale (`gap-1`, `gap-4`, `gap-9`) is the source of
-truth. Never use `space-y-*`; always `flex flex-col gap-*`. Never combine
-`w-* h-*` when `size-*` fits.
-
-### 1.7 Radius
-
-- `--radius: 0.625rem` — base
-- `rounded-lg` for buttons, `rounded-xl` for cards, `rounded-2xl` for
-  hero/spotlight panels. The trophy's silhouette is the only place
-  hard angles are allowed (clip-path pennant banners).
-
-### 1.8 Elevation
-
-Two arena-specific elevations live in `globals.css`:
-
-- `.arena-panel` — glassy panel with subtle ring + backdrop blur. Default
-  for side panels (BidConsole, Teams list).
-- `.arena-glow` — neon-rimmed surface with soft cyan glow. Default for the
-  active Player card and the trophy.
-
-Plus a `--shadow-arena-trophy` reserved for the ResultsTrophy and the
-home hero spotlight.
-
-`.setup-console` scopes the browser surfaces a long working session touches —
-the caret, text selection, and thin scrollbars — so a console of dense
-numerals does not sit on browser defaults.
+- Keys and fields 7px, modules and dialogs 14px, badges 4px.
+- The 4px scale through Tailwind (`gap-1`, `gap-4`, `gap-9`). Use
+  `flex flex-col gap-*`, never `space-y-*`.
+- `shadow-module` raises a block, `shadow-pop` floats a layer, `shadow-well`
+  sinks a field. A module never contains another raised module: divide it with
+  a hairline or a flat `bg-white/40` row.
 
 ---
 
 ## 2. Component library
 
-Every component lives under `@/components/ui` (shadcn primitives) or
-`@/components/arena` (TournyHub composites). Composites are made **only**
-from primitives — never custom divs dressed up to look like a primitive.
+Every component lives under `@/components/ui` (shadcn primitives on Base UI) or
+`@/components/arena` (TournyHub composites). Composites are made only from
+primitives.
 
 ### 2.1 shadcn primitives installed
 
@@ -158,89 +94,63 @@ Components are `base` style (Base UI primitives, not Radix). Style:
 
 | Component              | When to use                                                                |
 | ---------------------- | -------------------------------------------------------------------------- |
-| `<AuctionPanel>`       | The neon-rimmed rectangle framing every Auction module. Three tones.       |
+| `<AuctionPanel>`       | The raised module framing an Auction surface.                              |
 | `<BidConsole>`         | The dedicated Bid placement surface a Team Rep uses inside a Live Auction. |
 | `<TeamChip>`           | Team row in the Teams list / sidebar. Color comes from Team profile color. |
 | `<PlayerRow>`          | Player row in the active-Tier list. Highlights the active Player.          |
-| `<LiveBadge>`          | The pulsing "LIVE" indicator. Used in headers and live console.            |
+| `<LiveBadge>`          | The yellow Live indicator. Used in headers and live console.               |
 | `<Trophy>`             | The SVG trophy centerpiece. Used in hero, completed auctions, sign-in.     |
-| `<ArenaBanner>`        | The slanted pennant. `default` for hero labels, `sm` for a station header. |
-| `<CreditDisplay>`      | Whole-number Credit display. Always monospace, always suffixed `cr`.       |
+| `<ArenaBanner>`        | A plain label block.                                                       |
+| `<CreditDisplay>`      | Whole-number Credit display. Always suffixed `cr`.                         |
 | `<LiveAuctionStage>`   | The whole Live Auction layout: trophy + active player + bid + lists.       |
 | `<ResultsTrophy>`      | Completed Auction layout: trophy, champion, final standings.               |
-| `<AuctionHero>`        | The full-bleed arena surface used for auction readiness.                   |
+| `<AuctionHero>`        | The full-bleed surface used for auction readiness.                         |
 | `<AuctionStatusCard>`  | The auction list card on `/auctions`. One rail color per lifecycle state.  |
 | `<StationRail>`        | The ordered station list of a multi-step Operate surface.                  |
 | `<StationRailItem>`    | One station row: readiness lamp, label, open-requirement count.            |
 | `<StationLamp>`        | The readiness lamp itself. `clear` / `pending` / `blocked` / `unknown`.    |
-| `<StationPlate>`       | One station: pennant header, monospace readout, optional action footer.    |
+| `<StationPlate>`       | One station: title, readout, optional action footer.                       |
 | `<StationGroup>`       | A named division inside a plate, divided by a hairline rather than a box.  |
 | `<CommandBar>`         | The bar pinned to the bottom of a working column: its one key action.      |
-| `<Stat>` `<StatStrip>` | The monospace fact row. Facts only; an explanation never goes here.        |
+| `<Stat>` `<StatStrip>` | The fact row. Facts only; an explanation never goes here.                  |
 
-### 2.3 Button variants (extended)
+### 2.3 Button
 
-The default Button stays compatible with shadcn. TournyHub adds five
-arena-flavored variants. Pick by intent, not by decoration.
+The press lives in the `key` utility in `globals.css`: down 2px in 40ms, back up
+in 140ms. A variant picks a face and an edge. **Do not add a `shadow-*` class to
+a Button**: it replaces the edge and the key goes flat.
 
-| Variant            | When                                                                   |
-| ------------------ | ---------------------------------------------------------------------- |
-| `default`          | Primary CTA in app UI (Save, Confirm, Continue). Always brand color.   |
-| `outline`          | Secondary action in a panel.                                           |
-| `secondary`        | Tertiary action in dense layouts.                                      |
-| `ghost`            | Icon button, toolbar action.                                           |
-| `destructive`      | Cancel, Delete, Reject Bid.                                            |
-| `link`             | Inline reference.                                                      |
-| **`neon`**         | Stage-level CTA: "Start Auction", "Place Bid", "Resume". One per page. |
-| **`outline-neon`** | Lower-stakes neon action: "View Live", "Open Console".                 |
-| **`ghost-neon`**   | Tertiary neon: tab toggle, filter chip.                                |
-| **`bid`**          | **Reserved for actual Bid placement.** Always uppercase, tracked.      |
-| **`trophy`**       | Completed-Auction CTA: "Export Results", "View Trophy".                |
+| Variant               | Face           | When                                      |
+| --------------------- | -------------- | ----------------------------------------- |
+| `default`, `neon`     | tomato         | The one action a view exists for          |
+| `bid`                 | tomato         | Placing a Bid, always `size="xl"`         |
+| `outline`             | white          | Everything else in a module               |
+| `secondary`           | grey           | Modifier keys: `+100`, Calculate, Archive |
+| `destructive`         | white, red ink | Remove, Cancel, Sign out all              |
+| `trophy`              | yellow         | Completed Auction action                  |
+| `ghost`, `ghost-neon` | none           | Toolbar and icon actions                  |
+| `link`                | none           | Inline reference                          |
 
-Sizes:
+Sizes: `xs` 22, `sm` 24, `default` 28, `lg` 32, `xl` 44, and `icon-*` to match.
+On touch an invisible ring widens the target. A disabled key sits already
+pressed and loses its colour.
 
-- `xs` / `sm` / `default` / `lg` — standard toolbar / form.
-- **`xl`** — hero CTAs (height 12, font-semibold). One per viewport.
-- `icon` / `icon-xs` / `icon-sm` / `icon-lg` — icon-only.
+### 2.4 Badge
 
-Rules:
+18px, 4px corners, sentence case. `neon` (yellow) means Live and nothing else.
+`roster` is Ready, `warning` Paused, `success` Completed, `destructive`
+Cancelled, `secondary` Draft and neutral counts.
 
-- **One neon Button per visible viewport.** Two or more dilutes the stage.
-- **Filled Button labels meet at least APCA Lc 60 and WCAG 4.5:1.** Their
-  hover colors stay opaque and move lighter so contrast cannot collapse over
-  the arena image.
-- **Outlined Button boundaries meet WCAG 3:1** against the dark card surface.
-  Use the `--input` control-border token rather than a decorative divider.
-- **Never use `variant="neon"` for inline actions** in dense rows. Use
-  `ghost-neon` or `outline-neon`.
-- **Bid placement is always `variant="bid"` and `size="xl"`.** No smaller.
-  The eye must catch it from across the room.
+### 2.5 Selection, fields and alerts
 
-### 2.4 Badge variants
-
-| Variant       | Use                                                    |
-| ------------- | ------------------------------------------------------ |
-| `default`     | Standard brand badge.                                  |
-| `secondary`   | Neutral category.                                      |
-| `destructive` | Rejected bid, cancelled auction.                       |
-| `outline`     | Borderline / Draft state.                              |
-| `ghost`       | Hover-revealed only.                                   |
-| `neon`        | **Live Auction** indicator. Always uppercase, tracked. |
-| `bid`         | Used to label Bid amount pills.                        |
-| `roster`      | "Ready" state and roster-health chips.                 |
-| `warning`     | Paused state, soft warnings.                           |
-| `success`     | Completed auction, sale completed.                     |
-
-### 2.5 Alert variants
-
-| Variant       | Use                                                           |
-| ------------- | ------------------------------------------------------------- |
-| `default`     | Neutral info — card-tinted, no glow.                          |
-| `destructive` | Auction cancelled, rejected bid.                              |
-| `neon`        | Live state changes — "Bidding is live", "Tier is active".     |
-| `warning`     | Soft warnings — near budget, near roster cap.                 |
-| `success`     | Sale completed, Forced Assignment recorded.                   |
-| **`live`**    | Pulsing arena-glow Alert used at the top of the Live console. |
+- Tabs, segments and the station rail are a sunk track with one raised key.
+- Option cards (`ToggleGroup variant="outline"`) stay pressed with a tomato
+  outline.
+- Text fields are wells. Selects are keys, because they open rather than type.
+- Alerts are flat tints. A warning is yellow with ink text.
+- Toasts are ink, the inverse of the console.
+- A Team's monogram uses `teamMonogramStyle`, which flips the letter between ink
+  and white so any chosen colour stays readable.
 
 ### 2.6 Forms
 
@@ -267,16 +177,8 @@ components — the component handles icon sizing.
 `AuctionStatusCard` shows lifecycle with a left-side color rail, never
 text alone:
 
-| State     | Token       | Rail                     |
-| --------- | ----------- | ------------------------ |
-| Draft     | muted       | muted-foreground/40      |
-| Ready     | roster      | roster, soft glow        |
-| **Live**  | neon        | neon with cyan glow halo |
-| Paused    | warning     | amber rail               |
-| Completed | success     | teal rail                |
-| Cancelled | destructive | coral rail               |
-
----
+| State | Token | Rail |
+| ---
 
 ## 3. Surfaces
 
@@ -285,9 +187,9 @@ The composition of the system: which composite lives on which page.
 ### 3.1 Landing (`/`)
 
 Sports-campaign landing page with original stadium and team-huddle photography.
-Barlow Condensed headlines pair with Geist body text. Scoped `landing-*` styles
-use deep navy, cobalt actions, and light-blue headline accents without changing
-the authenticated app's tokens. Sections cover sports, setup, auction features,
+Barlow Condensed headlines pair with Onest body text. Scoped `landing-*` styles
+read the app's own tokens, so its buttons are the same keys at a larger size. The
+hero alone sits on a dark ground, because its photo is a floodlit night. Sections cover sports, setup, auction features,
 and common questions; all primary actions lead to `/app/auctions/new`.
 Native disclosure controls and a keyboard-accessible mobile navigation keep
 the page lightweight. Entry motion respects reduced-motion preferences.
@@ -296,18 +198,16 @@ See `docs/design/landing-assets.md` for image provenance.
 
 ### 3.2 Sign-in / Invitations
 
-Same arena tone, smaller canvas. `<Trophy size={72}>` in the form header.
-Form uses `<Field>` + `<InputGroup>` for the OTP code.
+One raised module centred on the putty ground. No photograph. The OTP code uses
+separate wells.
 
 ### 3.3 Dashboard (`/app`)
 
-The authenticated shell uses the same `public/background.png` canvas and dark
-scrim as the sign-in page. The sidebar, header, footer, and content cards sit
-on translucent glass surfaces so the workspace feels like one continuous
-arena. Navigation stays visible on desktop and moves into a `<Sheet>` on
-smaller screens.
+The authenticated shell is putty with a slightly darker sidebar. The current page
+is a raised key in the navigation. Navigation stays visible on desktop and moves
+into a `<Sheet>` on smaller screens.
 
-The Dashboard opens with a compact arena hero and then uses full-composition
+The Dashboard opens with a compact welcome module and then uses full-composition
 `<Card>` sections for organized Auctions, represented Teams, invitations, and
 Archived Auctions. Populated sections use `<Table>` with status badges and
 tabular dates. Empty sections use the shadcn `<Empty>` composition. The layout
@@ -316,15 +216,13 @@ mockup.
 
 ### 3.4 Live Auction (`/auctions/[id]/live`)
 
-`<LiveAuctionStage>` — the primary surface. Hosts:
+`<LiveConsole>` is the primary surface. It hosts:
 
-- Trophy + auction name + `<LiveBadge>` header.
-- `<AuctionPanel tone="spotlight">` for the active Player.
-- `<BidConsole>` for the Team Rep's Bid placement.
-- Two side panels: Player rows and Team chips.
-
-Secondary surfaces use `<AuctionPanel tone="glass">`. Forced Assignment
-and Paused state use `<Alert variant="warning">` or `live`.
+- Live header: state, close mode, connection, Tier progress and sound.
+- The Active Player module with starting, current and next price.
+- "Your Team" for a Representative, with the `bid` key at `size="xl"`, or
+  "Organizer controls" for the Organizer.
+- The bid stream and the Team rosters. The leading row is tinted yellow.
 
 ### 3.5 Completed Auction (`/auctions/[id]/results`)
 
@@ -342,7 +240,7 @@ Team order is setup order and must not imply standings or a Champion.
 
 ### 3.6 Organizer setup (`/auctions/new`, `/auctions/[id]/setup/*`)
 
-The Setup console. An identity band (Auction name in display type, a
+The Setup console. An identity band (Auction name in large type, a
 lifecycle `<Badge>`, a `<StatStrip>` of Game / Rules / Close, and Manage
 Auction) sits above two columns:
 
@@ -352,12 +250,12 @@ Auction) sits above two columns:
   same Readiness engine that gates the Auction, plus the count of open
   requirements that station owns. The rail is the Draft's progress map.
 - The right column holds the active `<StationPlate>` and a sticky
-  `<CommandBar>` carrying the open-requirement readout and the one neon
-  Start Auction button. Starting lives only in that bar, on every station,
+  `<CommandBar>` carrying the open-requirement readout and the one tomato
+  Start Auction key. Starting lives only in that bar, on every station,
   and the server names what is missing when it refuses.
 
-Each station is one `<StationPlate>`: a small `<ArenaBanner>` pennant names
-it and a monospace readout at its right reports the save state and the
+Each station is one `<StationPlate>`: its title names
+it and a readout at its right reports the save state and the
 station's own count. Hairline `<StationGroup>` rules divide its work; the
 plate footer holds the station's action. Rosters and ladders use `<Table>`
 with a caption, or hairline-divided rows, and their empty state is the
@@ -365,7 +263,7 @@ with a caption, or hairline-divided rows, and their empty state is the
 Fields a list of labelled inputs.
 
 `/auctions/new` uses the same plate for both entries — Start a fresh Draft
-(neon, one per viewport) and Copy an earlier Auction (outline).
+(tomato, one per viewport) and Copy an earlier Auction (outline).
 
 Two rules keep the rail honest, because a gate that lies is worse than no
 gate: the Readiness lamp reports the whole gate rather than the one group of
@@ -378,40 +276,33 @@ the station looked like the first time it was opened.
 
 The Account route opens with a compact identity header (avatar, name, email,
 current device, plus verified-email, Google, and session-count badges)
-followed by a single `dashboard-panel` command column: **Profile**,
+followed by a single `dashboard-panel` module: **Profile**,
 **Active sessions**, and **Connected accounts** stack as divided sections
 with hairline separators instead of nested cards. Sessions render as compact
 rows with device, active date, and IP on one line, with bulk sign-out actions
 right-aligned in the section footer. A short ShieldCheck note replaces the
-snapshot rail. Keep the page permanently dark and do not add an Appearance, Sound, or general
+snapshot rail. Do not add an Appearance, Sound, or general
 Preferences section. Recent-auth challenges open in a focused `<Dialog>` so
 the page structure stays stable.
 
 Admin routes use dense tables (`<Table>`) inside
-`<AuctionPanel tone="glass">`. Both areas share the authenticated arena
+`<AuctionPanel>`. Both areas share the authenticated
 sidebar and account header with the Dashboard.
 
 ---
 
 ## 4. Motion
 
-Motion is part of the brand. Default timings:
+| Use                 | Duration     | Easing                           |
+| ------------------- | ------------ | -------------------------------- |
+| Key press / release | 40ms / 140ms | `ease-key`                       |
+| Switch, hover       | 120 to 150ms | `ease-key` / `ease`              |
+| Dialog              | 200ms        | `ease-key`, from 0.95 scale      |
+| Sheet               | 300ms        | `cubic-bezier(0.32, 0.72, 0, 1)` |
+| Live lamp           | 2.2s loop    | `ease-in-out`                    |
 
-| Use                  | Duration | Easing                       |
-| -------------------- | -------- | ---------------------------- |
-| Panel enter / exit   | 200ms    | `ease-out`, scale 0.97 → 1   |
-| Bid amount tick      | 150ms    | `ease-out`, opacity flash    |
-| LiveBadge pulse      | 2.2s     | `ease-in-out`, infinite loop |
-| Trophy glow          | 2.2s     | `ease-in-out`, infinite loop |
-| Banner reveal (hero) | 400ms    | `ease-out`, stagger 80ms     |
-| Modal entrance       | 180ms    | `ease-out`, scale 0.96 → 1   |
-
-Reduced motion is honored — the global rule in `globals.css` reduces every
-animation to a single frame for users with `prefers-reduced-motion`. The
-pulse on `<LiveBadge>` and `<Trophy>` becomes a static border + glow.
-
-Stagger delays use `index × 20ms + random(±5ms)` jitter so sequences feel
-human, never robotic.
+Nothing triggered by the keyboard animates beyond the key itself. The global
+rule in `globals.css` collapses all motion under `prefers-reduced-motion`.
 
 ---
 
@@ -424,8 +315,8 @@ states. The auction surfaces bake these in:
 | -------- | ------------------------------------------------------------- |
 | Idle     | `<AuctionPanel>` at rest                                      |
 | Hover    | `<TeamChip>` shows Budget total on hover                      |
-| Active   | Bid stepper button mid-press (`translate-y-px`)               |
-| Focused  | `<Button>` shows neon ring on `:focus-visible`                |
+| Active   | Bid stepper button mid-press (2px travel)                     |
+| Focused  | `<Button>` shows an ink ring on `:focus-visible`              |
 | Loading  | Place-bid Button shows `<Spinner data-icon>` inside           |
 | Empty    | "No Players in this Tier" empty state inside `<AuctionPanel>` |
 | Error    | Rejected Bid → `<Alert variant="destructive">` toast + row    |
@@ -441,8 +332,7 @@ states. The auction surfaces bake these in:
 - Focus rings stay visible at all times. The `:focus-visible` rule in
   `globals.css` is the only outline spec — never `outline: none`.
 - Color is never the sole carrier of meaning. Auction state is always
-  icon + text + color (LiveBadge's radio icon, AuctionStatusCard's rail,
-  PlayerRow's active glow + thicker border).
+  icon + text + color (the radio icon, the side rail, the crown).
 - Live updates use `aria-live="polite"` for current bid and player
   announcement, `aria-live="assertive"` only for Forced Assignment.
 - Bid amount updates announce via the bid input's accessible label.
@@ -457,7 +347,7 @@ states. The auction surfaces bake these in:
 
 ## 7. Composition patterns
 
-The arena is a **monitor** + **operate** surface. Apply the matching
+The app is a **monitor** + **operate** surface. Apply the matching
 rules:
 
 - **Monitor** surfaces — Live console, audit feed, bid feed — use status
@@ -465,12 +355,12 @@ rules:
   hierarchy through scale, not boxes.
 - **Operate** surfaces — Bid placement, Organizer setup, admin actions —
   use command bars, side panels, and direct manipulation. Always show the
-  primary action in neon at the bottom of the right column.
+  primary action in tomato at the bottom of the right column.
 - **Compare** surfaces — Results, Team standings, Roster comparison — use
   tables, ranked lists, and stable scanning lanes. Avoid cards; use rows
   with hairline dividers.
 - **Decide** surfaces — Ready state, Confirm Start, Forced Assignment
-  modal — use a focused pitch with one dominant neon action and a single
+  modal — use a focused pitch with one dominant tomato action and a single
   destructive ghost.
 
 ---
@@ -481,7 +371,7 @@ rules:
   "Force assign". No "OK", "Confirm", "Yes".
 - **Never put a sentence under a heading.** A title carries its own weight;
   the fact behind it belongs beside the control it constrains, in the
-  monospace register (`cr`, `max 2,000`, `3s warning`, `saves as you type`).
+  short factual register (`cr`, `max 2,000`, `3s warning`, `saves as you type`).
 - Errors are recovery paths. "Bid rejected — only 240 credits remain."
   Never "Invalid input".
 - Empty states teach the space: "No players in this tier yet. Import
@@ -494,63 +384,50 @@ rules:
 
 ## 9. Smell test
 
-If a reviewer can identify TournyHub as "the auction site" within two
-seconds from any surface, the system is doing its job. Specific tells
-that would betray AI generic UI:
-
-- **Generic SaaS cream + violet** — refuse. The dark navy + cyan is the
-  arena, and it must read in the first 200ms.
-- **Pill buttons everywhere** — refuse. Reserve neon for the one stage
-  action per viewport; everything else is outline / ghost.
-- **Hero gradient over random stock photo** — refuse. Always `background.png`
-  with the arena composition on top. The image is the canvas, not
-  decoration.
-- **Centered card hero on every page** — refuse. The Live console uses
-  `LiveAuctionStage` with side panels, not a centered card.
-- **Indistinguishable icon set** — refuse. Use `lucide-react` with the
-  same icon family across surfaces (Gavel for Bid, Crown for Champion,
-  Radio for Live).
-- **A settings page in costume** — refuse. A multi-step Operate surface
-  uses the station rail + plate + command bar composition, never a stack of
-  titled cards with a sentence explaining each one.
+- **A flat Button** is a bug. Something overrode the key's edge.
+- **Yellow on something that is not live, leading or a warning** is a bug.
+- **Two tomato keys side by side** means nobody chose the main action.
+- **Glow, blur, gradients or glass** belong to the previous system.
+- **Tracked capitals above a heading** do too. Write a normal label.
+- **A raised module inside a raised module** should be a row.
 
 ---
 
 ## 10. Files
 
-| Path                                            | Purpose                                                      |
-| ----------------------------------------------- | ------------------------------------------------------------ |
-| `src/app/globals.css`                           | Color tokens, arena utilities, focus/motion rules.           |
-| `src/app/layout.tsx`                            | Root layout: permanent dark class, TooltipProvider, Toaster. |
-| `src/app/app/layout.tsx`                        | Authenticated arena shell and account header.                |
-| `src/app/app/page.tsx`                          | Dashboard hero, Auction tables, and empty states.            |
-| `src/features/navigation/app-navigation.tsx`    | Desktop and mobile authenticated navigation.                 |
-| `src/components/ui/button.tsx`                  | Button + neon/bid/trophy variants.                           |
-| `src/components/ui/badge.tsx`                   | Badge + neon/bid/roster/warning/success variants.            |
-| `src/components/ui/alert.tsx`                   | Alert + neon/live/warning/success variants.                  |
-| `src/components/ui/sonner.tsx`                  | Arena-styled dark toasts.                                    |
-| `src/components/ui/*`                           | Other shadcn primitives (Dialog, Sheet, Table, Tabs…).       |
-| `src/components/arena/index.ts`                 | Public barrel for TournyHub composites.                      |
-| `src/components/arena/auction-panel.tsx`        | The base glassy/neon panel wrapper.                          |
-| `src/components/arena/bid-controls.tsx`         | `<BidConsole>`.                                              |
-| `src/components/arena/team-chip.tsx`            | `<TeamChip>`.                                                |
-| `src/components/arena/player-row.tsx`           | `<PlayerRow>`.                                               |
-| `src/components/arena/live-badge.tsx`           | `<LiveBadge>`.                                               |
-| `src/components/arena/trophy.tsx`               | `<Trophy>` SVG.                                              |
-| `src/components/arena/arena-banner.tsx`         | `<ArenaBanner>` pennant.                                     |
-| `src/components/arena/credit-display.tsx`       | `<CreditDisplay>`.                                           |
-| `src/components/arena/live-auction-stage.tsx`   | `<LiveAuctionStage>`.                                        |
-| `src/components/arena/results-trophy.tsx`       | `<ResultsTrophy>`.                                           |
-| `src/components/arena/auction-hero.tsx`         | `<AuctionHero>`.                                             |
-| `src/components/arena/auction-status-card.tsx`  | `<AuctionStatusCard>`.                                       |
-| `src/components/arena/station-rail.tsx`         | `<StationRail>` + `<StationLamp>`.                           |
-| `src/components/arena/station-plate.tsx`        | `<StationPlate>` + `<StationGroup>`.                         |
-| `src/components/arena/stat-strip.tsx`           | `<Stat>` / `<StatStrip>`.                                    |
-| `src/components/arena/command-bar.tsx`          | `<CommandBar>`.                                              |
-| `src/components/ui/native-select.tsx`           | `<NativeSelect>` for choices that stay a real `<select>`.    |
-| `src/app/app/auctions/[id]/setup/layout.tsx`    | The Setup console shell: identity band, rail, gate bar.      |
-| `src/features/auctions/setup/setup-stations.ts` | Station list and the Readiness → lamp mapping.               |
-| `public/background.png`                         | The arena reference image.                                   |
+| Path                                            | Purpose                                                   |
+| ----------------------------------------------- | --------------------------------------------------------- |
+| `src/app/globals.css`                           | Tokens, the `key` utility, focus and motion rules.        |
+| `src/app/layout.tsx`                            | Root layout: Onest, TooltipProvider, Toaster.             |
+| `src/app/app/layout.tsx`                        | Authenticated shell and account header.                   |
+| `src/app/app/page.tsx`                          | Dashboard hero, Auction tables, and empty states.         |
+| `src/features/navigation/app-navigation.tsx`    | Desktop and mobile authenticated navigation.              |
+| `src/components/ui/button.tsx`                  | Key variants and sizes.                                   |
+| `src/components/ui/badge.tsx`                   | Badge + neon/bid/roster/warning/success variants.         |
+| `src/components/ui/alert.tsx`                   | Alert + neon/live/warning/success variants.               |
+| `src/components/ui/sonner.tsx`                  | Ink toasts.                                               |
+| `src/components/ui/*`                           | Other shadcn primitives (Dialog, Sheet, Table, Tabs…).    |
+| `src/components/arena/index.ts`                 | Public barrel for TournyHub composites.                   |
+| `src/components/arena/auction-panel.tsx`        | The base module wrapper.                                  |
+| `src/components/arena/bid-controls.tsx`         | `<BidConsole>`.                                           |
+| `src/components/arena/team-chip.tsx`            | `<TeamChip>`.                                             |
+| `src/components/arena/player-row.tsx`           | `<PlayerRow>`.                                            |
+| `src/components/arena/live-badge.tsx`           | `<LiveBadge>`.                                            |
+| `src/components/arena/trophy.tsx`               | `<Trophy>` SVG.                                           |
+| `src/components/arena/arena-banner.tsx`         | `<ArenaBanner>` label.                                    |
+| `src/components/arena/credit-display.tsx`       | `<CreditDisplay>`.                                        |
+| `src/components/arena/live-auction-stage.tsx`   | `<LiveAuctionStage>`.                                     |
+| `src/components/arena/results-trophy.tsx`       | `<ResultsTrophy>`.                                        |
+| `src/components/arena/auction-hero.tsx`         | `<AuctionHero>`.                                          |
+| `src/components/arena/auction-status-card.tsx`  | `<AuctionStatusCard>`.                                    |
+| `src/components/arena/station-rail.tsx`         | `<StationRail>` + `<StationLamp>`.                        |
+| `src/components/arena/station-plate.tsx`        | `<StationPlate>` + `<StationGroup>`.                      |
+| `src/components/arena/stat-strip.tsx`           | `<Stat>` / `<StatStrip>`.                                 |
+| `src/components/arena/command-bar.tsx`          | `<CommandBar>`.                                           |
+| `src/components/ui/native-select.tsx`           | `<NativeSelect>` for choices that stay a real `<select>`. |
+| `src/app/app/auctions/[id]/setup/layout.tsx`    | The Setup console shell: identity band, rail, gate bar.   |
+| `src/features/auctions/setup/setup-stations.ts` | Station list and the Readiness → lamp mapping.            |
+| `public/background.png`                         | Previous reference image, used only by `<AuctionHero>`.   |
 
 When adding a new surface:
 

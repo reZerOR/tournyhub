@@ -91,16 +91,16 @@ function TierFields({
         </span>
         <div
           aria-label="Quota Mode"
-          className="grid grid-cols-1 gap-1.5 rounded-lg border border-border/80 bg-muted/60 p-1 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-1.5 rounded-[9px] bg-muted p-0.5 sm:grid-cols-2"
           role="radiogroup"
         >
           <button
             aria-checked={draft.mode === "range"}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-all cursor-pointer text-center",
+              "inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] px-3 text-center text-xs font-medium transition-colors",
               draft.mode === "range"
-                ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
+                ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                : "text-muted-foreground hover:text-foreground",
             )}
             onClick={() => {
               onChange((previous) => ({
@@ -122,10 +122,10 @@ function TierFields({
           <button
             aria-checked={draft.mode === "must-have"}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition-all cursor-pointer text-center",
+              "inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] px-3 text-center text-xs font-medium transition-colors",
               draft.mode === "must-have"
-                ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                : "text-muted-foreground hover:bg-background/50 hover:text-foreground",
+                ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+                : "text-muted-foreground hover:text-foreground",
             )}
             onClick={() => {
               const count =
@@ -150,7 +150,7 @@ function TierFields({
             Must-Have (Exact per Team)
           </button>
         </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {draft.mode === "must-have"
             ? "Every Team must acquire exactly this many Players (Min = Max). Tier capacity is capped to Teams × Must-Have."
             : "Teams can acquire anywhere between the Min and Max count of Players from this Tier."}
@@ -439,7 +439,7 @@ export function TiersEditor({
         label="Tiers"
         stat={
           <>
-            <span className="text-muted-foreground/70">
+            <span className="text-muted-foreground">
               {currentTiers.length}{" "}
               {currentTiers.length === 1 ? "Tier" : "Tiers"}
             </span>
@@ -506,7 +506,7 @@ export function TiersEditor({
                       <div className="flex min-w-0 items-start gap-3">
                         <span
                           aria-hidden
-                          className="flex h-7 w-6 shrink-0 items-center font-mono text-xs font-semibold tabular-nums text-muted-foreground"
+                          className="flex h-7 w-6 shrink-0 items-center font-mono text-xs font-semibold text-muted-foreground tabular-nums"
                         >
                           {index + 1}
                         </span>
@@ -515,14 +515,14 @@ export function TiersEditor({
                             <span className="truncate text-base font-semibold tracking-tight text-foreground">
                               {tier.label}
                             </span>
-                            <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                            <span className="font-mono text-xs text-muted-foreground tabular-nums">
                               {tier.startingPrice.toLocaleString()} cr starting
                               price
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                             <Badge
-                              className="text-[11px]"
+                              className="text-xs"
                               variant={isMustHave ? "neon" : "outline"}
                             >
                               {isMustHave
@@ -759,5 +759,3 @@ export function TiersEditor({
     </div>
   );
 }
-
-

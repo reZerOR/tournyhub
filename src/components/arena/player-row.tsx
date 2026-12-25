@@ -34,9 +34,7 @@ function PlayerRow({
       data-active={isActive ? "true" : undefined}
       className={cn(
         "flex items-center gap-3 rounded-lg border p-2.5",
-        isActive
-          ? "border-neon/50 bg-neon/10 shadow-[0_0_18px_-6px_color-mix(in_oklab,var(--neon)_70%,transparent)]"
-          : "border-border/60 bg-card/40",
+        isActive ? "border-border bg-warning/25" : "border-border/60 bg-card",
         className,
       )}
     >
@@ -56,13 +54,11 @@ function PlayerRow({
         <div
           data-slot="player-bid"
           className={cn(
-            "flex flex-col items-end rounded-md border border-neon/40 bg-neon/10 px-2.5 py-1 text-right",
+            "flex flex-col items-end rounded-md border border-border bg-white/50 px-2.5 py-1 text-right",
             !isActive && "border-border/60 bg-muted/50 text-muted-foreground",
           )}
         >
-          <span className="text-[0.65rem] tracking-[0.18em] text-current/70 uppercase">
-            Current bid
-          </span>
+          <span className="text-xs text-current/70">Current bid</span>
           <span className="font-mono text-sm font-semibold">
             ${formatCredits(currentBid)}
           </span>

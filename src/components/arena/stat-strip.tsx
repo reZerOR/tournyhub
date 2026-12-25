@@ -34,9 +34,7 @@ function Stat({
       className={cn("flex items-baseline gap-1.5", className)}
       {...props}
     >
-      <dt className="text-[0.7rem] tracking-[0.14em] text-muted-foreground uppercase">
-        {label}
-      </dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="font-mono text-xs text-foreground tabular-nums">
         {value}
       </dd>

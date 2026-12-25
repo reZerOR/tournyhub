@@ -58,6 +58,7 @@ type StatusBadgeVariant =
   | "destructive"
   | "neon"
   | "outline"
+  | "roster"
   | "secondary"
   | "success"
   | "warning";
@@ -88,7 +89,7 @@ function badgeVariant(status: string): StatusBadgeVariant {
     case "live":
       return "neon";
     case "ready":
-      return "default";
+      return "roster";
     case "paused":
       return "warning";
     case "completed":
@@ -146,14 +147,11 @@ function DashboardSection({
   title: string;
 }) {
   return (
-    <Card
-      className="dashboard-panel scroll-mt-20 [--card-spacing:--spacing(5)]"
-      id={id}
-    >
+    <Card className="scroll-mt-20" id={id}>
       <CardHeader>
         <div className="flex items-start gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon aria-hidden className="size-5" strokeWidth={1.75} />
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-muted text-foreground">
+            <Icon aria-hidden className="size-4" strokeWidth={1.75} />
           </div>
           <div className="min-w-0">
             <CardTitle aria-level={2} role="heading">
@@ -185,7 +183,7 @@ function AuctionEmptyState({
   title: string;
 }) {
   return (
-    <Empty className="min-h-44 bg-background/35 py-8">
+    <Empty className="py-6">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon />
@@ -209,7 +207,7 @@ function AuctionTable({
     <div className="-mx-(--card-spacing) -mb-(--card-spacing)">
       <Table>
         <TableCaption className="sr-only">{caption}</TableCaption>
-        <TableHeader className="bg-muted/45">
+        <TableHeader>
           <TableRow>
             <TableHead className="pl-(--card-spacing)" scope="col">
               Auction
@@ -282,7 +280,7 @@ function ArchivedAuctionTable({
         <TableCaption className="sr-only">
           Archived Auctions that can still be restored
         </TableCaption>
-        <TableHeader className="bg-muted/45">
+        <TableHeader>
           <TableRow>
             <TableHead className="pl-(--card-spacing)" scope="col">
               Auction
@@ -358,7 +356,7 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      <Card className="dashboard-hero border-0 text-spotlight-foreground shadow-2xl ring-1 ring-white/10 [--card-spacing:--spacing(6)]">
+      <Card className="dashboard-hero border-0 text-spotlight-foreground ring-1 ring-white/10 [--card-spacing:--spacing(6)]">
         <CardHeader>
           <CardTitle
             aria-level={2}

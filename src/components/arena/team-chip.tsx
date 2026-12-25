@@ -38,8 +38,7 @@ function TeamChip({
       data-slot="team-chip"
       className={cn(
         "arena-panel flex items-center gap-3 rounded-lg p-2.5",
-        isLeading &&
-          "border-neon/50 shadow-[0_0_18px_-6px_color-mix(in_oklab,var(--neon)_60%,transparent)]",
+        isLeading && "border-neon/50",
         className,
       )}
     >

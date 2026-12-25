@@ -165,7 +165,9 @@ export function TeamsEditor({
 
   async function uploadLogo(event: FormEvent<HTMLFormElement>, teamId: string) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    // React clears currentTarget once the handler yields.
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     setPending(true);
     setSaveState("saving");
     const result = await setTeamLogoAction(auctionId, teamId, formData);
@@ -174,7 +176,7 @@ export function TeamsEditor({
       setTeams((previous) =>
         previous.map((team) => (team.id === teamId ? result.team : team)),
       );
-      event.currentTarget.reset();
+      form.reset();
       reportSaved();
     } else {
       reportError(result.message);
@@ -241,7 +243,7 @@ export function TeamsEditor({
         label="Teams"
         stat={
           <>
-            <span className="text-muted-foreground/70">
+            <span className="text-muted-foreground">
               {teams.length} of {TEAM_LIMITS.maxTeams}
               {unnamedCount > 0 ? ` · ${unnamedCount} unnamed` : ""}
             </span>

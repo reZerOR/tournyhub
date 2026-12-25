@@ -178,7 +178,7 @@ export function SignInForm({
     const callbackError = oauthErrorMessage(oauthError);
 
     return (
-      <Card className="w-full max-w-md border-white/10 bg-card/85 shadow-2xl backdrop-blur-md">
+      <Card className="w-full max-w-sm">
         <CardHeader className="items-center text-center">
           <Image
             src="/tournyhub_icon.svg"
@@ -187,7 +187,7 @@ export function SignInForm({
             height={48}
             className="mx-auto size-12"
           />
-          <CardTitle aria-level={1} role="heading" className="text-2xl">
+          <CardTitle aria-level={1} role="heading" className="text-xl">
             Sign in to TournyHub
           </CardTitle>
           <CardDescription>
@@ -230,11 +230,11 @@ export function SignInForm({
             </form>
             <div
               data-slot="field-separator"
-              className="relative flex items-center gap-4 text-xs text-white/60 uppercase"
+              className="relative flex items-center gap-4 text-xs text-muted-foreground"
             >
-              <span aria-hidden className="h-px flex-1 bg-white/15" />
+              <span aria-hidden className="h-px flex-1 bg-border" />
               Or
-              <span aria-hidden className="h-px flex-1 bg-white/15" />
+              <span aria-hidden className="h-px flex-1 bg-border" />
             </div>
             <Field>
               <Button
@@ -267,7 +267,7 @@ export function SignInForm({
   }
 
   return (
-    <Card className="w-full max-w-md border-white/10 bg-card/85 shadow-2xl backdrop-blur-md">
+    <Card className="w-full max-w-sm">
       <CardHeader className="items-center text-center">
         <Image
           src="/tournyhub_icon.svg"
@@ -276,7 +276,7 @@ export function SignInForm({
           height={48}
           className="mx-auto size-12"
         />
-        <CardTitle aria-level={1} role="heading" className="text-2xl">
+        <CardTitle aria-level={1} role="heading" className="text-xl">
           Enter verification code
         </CardTitle>
         <CardDescription>
@@ -298,30 +298,12 @@ export function SignInForm({
                 containerClassName="justify-center"
               >
                 <InputOTPGroup className="gap-2">
-                  <InputOTPSlot
-                    index={0}
-                    className="size-12 rounded-lg border text-lg"
-                  />
-                  <InputOTPSlot
-                    index={1}
-                    className="size-12 rounded-lg border text-lg"
-                  />
-                  <InputOTPSlot
-                    index={2}
-                    className="size-12 rounded-lg border text-lg"
-                  />
-                  <InputOTPSlot
-                    index={3}
-                    className="size-12 rounded-lg border text-lg"
-                  />
-                  <InputOTPSlot
-                    index={4}
-                    className="size-12 rounded-lg border text-lg"
-                  />
-                  <InputOTPSlot
-                    index={5}
-                    className="size-12 rounded-lg border text-lg"
-                  />
+                  <InputOTPSlot index={0} className="size-10 text-lg" />
+                  <InputOTPSlot index={1} className="size-10 text-lg" />
+                  <InputOTPSlot index={2} className="size-10 text-lg" />
+                  <InputOTPSlot index={3} className="size-10 text-lg" />
+                  <InputOTPSlot index={4} className="size-10 text-lg" />
+                  <InputOTPSlot index={5} className="size-10 text-lg" />
                 </InputOTPGroup>
               </InputOTP>
             </Field>

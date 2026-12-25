@@ -12,12 +12,12 @@
  *
  * 1. Rejects a snapshot that fails a necessary condition (capacity, overspend,
  *    or too few Players).
- * 2. Searches exactly for a witness allocation over the cheapest Players,
- *    under a fixed node budget. Small Auctions are therefore decided exactly.
- * 3. Falls back to two deterministic heuristics when the exact search runs out
- *    of its node budget. Both heuristics only ever report a completion they
- *    actually construct, so the engine never claims a Legal Completion that
- *    does not exist.
+ * 2. Tries two deterministic heuristics. Both only ever report a completion
+ *    they actually construct, so the engine never claims a Legal Completion
+ *    that does not exist.
+ * 3. Otherwise searches exactly for a witness allocation over the cheapest
+ *    Players, under a fixed node budget. Small Auctions are therefore decided
+ *    exactly.
  *
  * Because every returned `possible: true` is backed by a constructed
  * allocation, the result is safe to gate Readiness and live Bids on. The only
@@ -52,7 +52,7 @@ export interface LegalCompletionResult {
   reason: null | string;
 }
 
-/** How many allocation nodes the exact search may visit before falling back. */
+/** How many allocation nodes the exact search may visit before giving up. */
 export const LEGAL_COMPLETION_NODE_BUDGET = 200_000;
 
 interface TeamDemand {
@@ -249,17 +249,15 @@ export function evaluateLegalCompletion(
   const prepared = prepare(input);
   if (!isPrepared(prepared)) return prepared;
 
-  const exact = searchExactly(prepared, LEGAL_COMPLETION_NODE_BUDGET);
-  if (exact === true) return { possible: true, reason: null };
-  if (exact === false) {
-    return {
-      possible: false,
-      reason:
-        "A Team cannot afford the cheapest Players it still needs within its Budget.",
-    };
-  }
-
-  if (balanceHeuristic(prepared) || constrainedFirstHeuristic(prepared)) {
+  // The heuristics cost microseconds and the exact search can cost its whole
+  // node budget, so they run first. The order cannot change the answer: a
+  // heuristic only succeeds by constructing an allocation, and the exact search
+  // never refutes an allocation that exists.
+  if (
+    balanceHeuristic(prepared) ||
+    constrainedFirstHeuristic(prepared) ||
+    searchExactly(prepared, LEGAL_COMPLETION_NODE_BUDGET) === true
+  ) {
     return { possible: true, reason: null };
   }
 

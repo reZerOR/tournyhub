@@ -59,9 +59,7 @@ test("publishes privacy-filtered Results and exports for participants only", asy
     });
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await page
-      .getByRole("link", { name: "Open Manage Auction for paused changes" })
-      .click();
+    await page.getByRole("link", { name: "Manage Changes" }).click();
     await page.getByLabel("Reason for this change").fill("Ended early");
     await page.getByRole("button", { name: "Cancel Auction" }).click();
     await expect(

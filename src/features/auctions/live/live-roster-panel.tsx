@@ -13,7 +13,7 @@ import type {
   LiveTeamPublicState,
 } from "@/domain/live";
 import { loadLivePlayerDetailsAction } from "./live-actions";
-import { getTeamColor } from "./live-theme";
+import { getTeamColor, teamMonogramStyle } from "./live-theme";
 
 interface LiveRosterPanelProps {
   auctionId: string;
@@ -36,7 +36,7 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
 }: LiveRosterPanelProps) {
   return (
     <div className="flex flex-col gap-4 lg:col-span-12 xl:col-span-3">
-      <Card className="border-border/80 bg-card/90 shadow-md">
+      <Card className="border-border/80 bg-card">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
             <CardTitle
@@ -87,10 +87,10 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
                   className={cn(
                     "flex flex-col gap-2 rounded-xl border p-3 transition-all",
                     isLeader
-                      ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.1)] ring-1 ring-emerald-500/30"
+                      ? "border-border bg-warning/25"
                       : isYourTeam
-                        ? "border-primary/40 bg-primary/5"
-                        : "border-border/50 bg-background/50",
+                        ? "border-border bg-key"
+                        : "border-border bg-white/35",
                   )}
                   style={{
                     borderLeftColor: color,
@@ -100,11 +100,8 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className="flex size-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold"
-                        style={{
-                          backgroundColor: `${color}25`,
-                          color,
-                        }}
+                        className="flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold"
+                        style={teamMonogramStyle(color)}
                       >
                         {(team.name ?? "T").charAt(0).toUpperCase()}
                       </span>
@@ -115,10 +112,10 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
                     </div>
 
                     {team.isLeader && (
-                      <span className="flex shrink-0 items-center gap-1 text-[10px] font-bold text-emerald-400">
-                        <Crown className="size-3" />
-                        Leading
-                      </span>
+                      <Crown
+                        aria-hidden
+                        className="size-3.5 shrink-0 text-success"
+                      />
                     )}
                   </div>
 
@@ -142,7 +139,7 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
                             );
                             if (details) onPlayerDetails(details);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/50 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:bg-muted/70"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] bg-white/60 px-1.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-white"
                           title="Click to view player details"
                         >
                           <span
@@ -157,7 +154,7 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
                               {p.amount}cr
                             </span>
                           ) : (
-                            <span className="text-[9px] text-primary">Rep</span>
+                            <span className="text-xs text-primary">Rep</span>
                           )}
                         </button>
                       ))}

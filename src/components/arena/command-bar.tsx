@@ -22,13 +22,12 @@ function CommandBar({
     <div
       data-slot="command-bar"
       className={cn(
-        "relative sticky bottom-3 z-30 mt-auto flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-xl border border-neon/25 bg-background/85 px-4 py-3 backdrop-blur-xl",
-        "shadow-[0_18px_40px_-28px_color-mix(in_oklab,var(--spotlight)_95%,transparent)]",
+        "relative sticky bottom-3 z-30 mt-auto flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[14px] bg-popover px-4 py-3 shadow-pop",
+        "",
         className,
       )}
       {...props}
     >
-      <div aria-hidden className="arena-divider absolute inset-x-5 top-0" />
       {children}
     </div>
   );

@@ -2,8 +2,11 @@
 
 import { randomUUID } from "node:crypto";
 
+import { after } from "next/server";
+
 import type { RulesMode } from "@/domain/auction";
 import type { LivePlayerDetails, LiveSnapshot } from "@/domain/live";
+import type { LiveDeltaEvent } from "@/domain/live-delta";
 import {
   beginManualClose,
   cancelManualClose,
@@ -51,6 +54,8 @@ export type LiveOutcomeView =
   | { status: "unauthorized" };
 
 export interface LiveActionPayload {
+  /** The committed change, sent instead of a snapshot when it is sufficient. */
+  delta?: LiveDeltaEvent;
   outcome: LiveOutcomeView;
   snapshot: LiveSnapshot | null;
 }
@@ -199,7 +204,19 @@ export async function placeBidAction(
     presentationId: input.presentationId,
     teamId: input.teamId,
   });
-  return settle(auctionId, session.user.id, outcome);
+  if (outcome.status !== "accepted" || !outcome.result.delta)
+    return settle(auctionId, session.user.id, outcome);
+
+  // The bidder already shows the revision this Bid was accepted against, so the
+  // committed change is all it needs. The broadcast starts now, but the bidder
+  // does not wait for it; `after` keeps the function alive until it finishes.
+  const broadcast = notifyRevision(getPool(), auctionId);
+  after(() => broadcast);
+  return {
+    delta: outcome.result.delta,
+    outcome: viewOutcome(outcome),
+    snapshot: null,
+  };
 }
 
 export async function beginCloseAction(

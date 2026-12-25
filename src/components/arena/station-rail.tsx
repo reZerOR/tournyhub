@@ -24,9 +24,8 @@ function StationLamp({
       data-slot="station-lamp"
       data-state={state}
       className={cn(
-        "size-2 shrink-0 rounded-[2px] ring-1 transition-colors ring-inset",
-        state === "clear" &&
-          "bg-roster/90 shadow-[0_0_10px_-2px_color-mix(in_oklab,var(--roster)_75%,transparent)] ring-roster/40",
+        "size-2 shrink-0 rounded-full ring-1 transition-colors ring-inset",
+        state === "clear" && "bg-roster/90 ring-roster/40",
         state === "pending" && "bg-warning/90 ring-warning/40",
         state === "blocked" && "bg-destructive ring-destructive/50",
         state === "unknown" && "bg-muted-foreground/25 ring-transparent",
@@ -48,7 +47,7 @@ function StationRail({
       className={cn("w-full overflow-x-auto", className)}
       {...props}
     >
-      <ul className="inline-flex min-w-full items-center gap-1.5 rounded-xl border border-border/70 bg-card/60 p-1.5 backdrop-blur-md sm:w-auto">
+      <ul className="inline-flex min-w-full items-center gap-0.5 rounded-[10px] bg-muted p-0.5 sm:w-auto">
         {children}
       </ul>
     </nav>
@@ -79,10 +78,10 @@ function StationRailItem({
         aria-current={active ? "page" : undefined}
         href={href}
         className={cn(
-          "relative inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-all whitespace-nowrap",
+          "relative inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-sm font-medium whitespace-nowrap transition-colors",
           active
-            ? "bg-neon/15 text-foreground shadow-sm ring-1 ring-neon/40 font-semibold"
-            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+            ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
+            : "text-muted-foreground hover:text-foreground",
         )}
       >
         <StationLamp state={state} />
@@ -90,7 +89,7 @@ function StationRailItem({
           <Icon
             aria-hidden
             className={cn(
-              "size-4 shrink-0 transition-colors",
+              "size-3.5 shrink-0 transition-colors",
               active ? "text-neon" : "text-muted-foreground",
             )}
           />
@@ -99,10 +98,10 @@ function StationRailItem({
         {outstanding > 0 ? (
           <span
             className={cn(
-              "ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums",
+              "ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums",
               active
-                ? "bg-neon/20 text-neon"
-                : "bg-muted text-muted-foreground",
+                ? "bg-warning text-warning-foreground"
+                : "bg-white/50 text-foreground",
             )}
           >
             {outstanding}

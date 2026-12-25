@@ -60,7 +60,7 @@ function AuctionHero({
 
         <Trophy size={120} className="arena-pulse text-neon" />
 
-        <h1 className="arena-text-glow font-display text-4xl font-semibold tracking-tight md:text-6xl">
+        <h1 className="font-display text-4xl font-semibold tracking-tight md:text-6xl">
           {title}
         </h1>
         {subtitle ? (

@@ -80,7 +80,7 @@ function LiveAuctionStage({
             title={`${auctionName} trophy`}
           />
           <div>
-            <h2 className="font-display text-lg font-semibold tracking-[0.18em] uppercase">
+            <h2 className="font-display text-lg font-semibold">
               {auctionName}
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -117,9 +117,7 @@ function LiveAuctionStage({
           </div>
           <div className="arena-divider my-2" />
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span className="text-xs tracking-[0.18em] text-muted-foreground uppercase">
-              Highest bid
-            </span>
+            <span className="text-xs text-muted-foreground">Highest bid</span>
             <CreditDisplay
               amount={currentBid}
               size="xl"
