@@ -9,7 +9,7 @@ import {
   signIn,
   uniqueEmail,
 } from "./helpers";
-import { resetRunningAuctions } from "./live-helpers";
+import { resetRunningAuctions, watchCountdown } from "./live-helpers";
 
 test.beforeEach(resetRunningAuctions);
 // Leave the service clean: the beta allows only one Live Auction, and a spec
@@ -102,8 +102,13 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
 
     // A Manual Close warning can be cancelled without changing the leader, then
     // finalizes exactly one Sale.
+    const highestCountdown = await watchCountdown(page);
     await page.getByRole("button", { name: "Start 3-second close" }).click();
     await expect(page.getByText(/Closing in/).first()).toBeVisible();
+    // The first frame must already count from now, not from when the console
+    // was opened. The margin covers the estimate of the server's clock.
+    expect(await highestCountdown()).toBeGreaterThan(0);
+    expect(await highestCountdown()).toBeLessThan(4);
     await page.getByRole("button", { name: "Cancel warning" }).click();
     await expect(page.getByText(/Closing in/)).toHaveCount(0);
 

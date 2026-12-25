@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useSyncExternalStore } from "react";
 
 interface LiveCountdownProps {
   closeDeadline: string | null;
@@ -12,6 +12,31 @@ interface LiveCountdownProps {
   warningDeadline: string | null;
 }
 
+const TICK_MS = 250;
+
+function subscribeToClock(onTick: () => void): () => void {
+  const interval = setInterval(onTick, TICK_MS);
+  return () => clearInterval(interval);
+}
+
+function subscribeToNothing(): () => void {
+  return () => {};
+}
+
+/**
+ * The current time, rounded down so that it is stable between ticks. It is read
+ * on every render instead of being remembered, so a deadline that arrives long
+ * after the console opened is never measured from an old time.
+ */
+function readClock(): number {
+  return Math.floor(Date.now() / TICK_MS) * TICK_MS;
+}
+
+/** The server has no time the browser could agree with while hydrating. */
+function readServerClock(): null {
+  return null;
+}
+
 export const LiveCountdown = memo(function LiveCountdown({
   closeDeadline,
   clockOffsetMs,
@@ -21,18 +46,17 @@ export const LiveCountdown = memo(function LiveCountdown({
   onExpired,
   warningDeadline,
 }: LiveCountdownProps) {
-  const [now, setNow] = useState(() => Date.now());
   const notifiedDeadline = useRef<string | null>(null);
   const deadline = warningDeadline ?? closeDeadline;
-  const remaining = deadline
-    ? Math.max(0, (Date.parse(deadline) - (now - clockOffsetMs)) / 1000)
-    : null;
-
-  useEffect(() => {
-    if (!deadline) return;
-    const interval = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(interval);
-  }, [deadline]);
+  const now = useSyncExternalStore<null | number>(
+    deadline ? subscribeToClock : subscribeToNothing,
+    readClock,
+    readServerClock,
+  );
+  const remaining =
+    deadline && now !== null
+      ? Math.max(0, (Date.parse(deadline) - (now - clockOffsetMs)) / 1000)
+      : null;
 
   useEffect(() => {
     if (remaining === null || remaining > 0 || !deadline || !onExpired) return;

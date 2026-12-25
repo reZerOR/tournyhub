@@ -190,6 +190,38 @@ export async function waitForCountdownBelow(
     .toBeLessThan(seconds);
 }
 
+/**
+ * Records every countdown value the page shows from now on, including one that
+ * is on screen for a single frame, and returns the highest so far.
+ */
+export async function watchCountdown(
+  page: Page,
+): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const target = window as Window & { highestCountdown?: number };
+    target.highestCountdown = 0;
+    new MutationObserver(() => {
+      const matches =
+        document.body.textContent?.matchAll(/Closing in ([\d.]+)s/g);
+      for (const match of matches ?? [])
+        target.highestCountdown = Math.max(
+          target.highestCountdown ?? 0,
+          Number(match[1]),
+        );
+    }).observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () =>
+        (window as Window & { highestCountdown?: number }).highestCountdown ??
+        0,
+    );
+}
+
 /** The Timed Close countdown in seconds, or Infinity when it is not shown. */
 export async function currentCountdown(page: Page): Promise<number> {
   const text = await page
