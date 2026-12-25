@@ -22,11 +22,11 @@ test("replaces a representative while Paused and strips the former representativ
     await signIn(replacementPage, replacementEmail);
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible();
 
-    await page
-      .getByRole("link", { name: "Open Manage Auction for paused changes" })
-      .click();
+    await page.getByRole("link", { name: "Manage Changes" }).click();
     await expect(page).toHaveURL(/\/manage$/);
 
     await page.getByLabel("Reason for this change").fill("Personnel change");
@@ -54,7 +54,7 @@ test("replaces a representative while Paused and strips the former representativ
     // The replacement holds the Team's controls.
     await replacementPage.goto("/app");
     await replacementPage
-      .getByRole("link", { name: /Replacement Auction/ })
+      .getByRole("link", { name: "Open Replacement Auction" })
       .click();
     await expect(replacementPage).toHaveURL(/\/live$/);
     await expect(
@@ -77,11 +77,11 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
 
   try {
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible();
 
-    await page
-      .getByRole("link", { name: "Open Manage Auction for paused changes" })
-      .click();
+    await page.getByRole("link", { name: "Manage Changes" }).click();
     await expect(page).toHaveURL(/\/manage$/);
 
     await page.getByLabel("Reason for this change").fill("Planning mistake");
@@ -92,8 +92,10 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
     ).toBeVisible();
 
     // Every Team sees the same increase on its console.
-    await page.getByRole("link", { name: "Dashboard" }).click();
-    await page.getByRole("link", { name: /Paused Change Auction/ }).click();
+    await page.goto("/app");
+    await page
+      .getByRole("link", { name: "Open Paused Change Auction" })
+      .click();
     await expect(page).toHaveURL(/\/live$/);
     const redsRow = page.locator("li").filter({ hasText: "Reds" });
     await expect(redsRow.getByText(/Remaining 125/)).toBeVisible({
@@ -101,9 +103,7 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
     });
 
     // Cancellation is deliberate, Paused-only, and permanent.
-    await page
-      .getByRole("link", { name: "Open Manage Auction for paused changes" })
-      .click();
+    await page.getByRole("link", { name: "Manage Changes" }).click();
     await page.getByLabel("Reason for this change").fill("Called off");
     await page.getByRole("button", { name: "Cancel Auction" }).click();
     await expect(

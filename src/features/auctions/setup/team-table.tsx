@@ -51,6 +51,7 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -366,6 +367,7 @@ export function TeamTable({
           <div className="relative min-w-[14rem] sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
             <Input
+              aria-label="Filter Teams"
               className="pl-8"
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder="Filter teams by name, color, role..."
@@ -396,6 +398,7 @@ export function TeamTable({
       {/* Table */}
       <div className="overflow-hidden rounded-lg border border-border/70">
         <Table>
+          <TableCaption className="sr-only">Teams</TableCaption>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>

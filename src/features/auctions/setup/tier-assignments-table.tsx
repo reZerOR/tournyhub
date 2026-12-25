@@ -51,6 +51,7 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
@@ -399,6 +400,7 @@ export function TierAssignmentsTable({
             <div className="relative min-w-[14rem] sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground/70" />
               <Input
+                aria-label="Search Players"
                 className="pl-8 text-sm"
                 onChange={(e) => setGlobalFilter(e.target.value)}
                 placeholder="Search players by name or role..."
@@ -593,6 +595,7 @@ export function TierAssignmentsTable({
       {/* TanStack Table */}
       <div className="overflow-hidden rounded-lg border border-border/70">
         <Table>
+          <TableCaption className="sr-only">Tier assignments</TableCaption>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>

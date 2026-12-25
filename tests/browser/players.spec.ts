@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { addPlayerEntry, openDialog, openStation } from "./helpers";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 function uniqueEmail(label: string): string {
@@ -40,8 +41,7 @@ async function openPlayersSection(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Create Draft Auction" }).click();
   await expect(page).toHaveURL(/\/app\/auctions\/[^/]+\/setup\/basics$/);
 
-  await page.getByRole("link", { name: "Players" }).click();
-  await expect(page).toHaveURL(/\/setup\/players$/);
+  await openStation(page, "Players");
   await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
 }
 
@@ -52,15 +52,15 @@ test("an Organizer manages Player Entries, custom fields, and duplicate warnings
 
   await openPlayersSection(page);
 
-  const addForm = page
-    .locator("form")
-    .filter({ has: page.getByRole("button", { name: "Add Player" }) });
-  const editForm = page
-    .locator("form")
-    .filter({ has: page.getByRole("button", { name: "Save Player" }) });
   const fieldForm = page
     .locator("form")
     .filter({ has: page.getByRole("button", { name: "Add field" }) });
+  const openAddPlayer = () =>
+    openDialog(
+      page,
+      page.getByRole("button", { name: "Add Player" }),
+      "Add Player",
+    );
   const table = page.getByRole("table", { name: "Player Entries" });
 
   await expect(
@@ -69,29 +69,26 @@ test("an Organizer manages Player Entries, custom fields, and duplicate warnings
 
   await fieldForm.getByLabel("Field label").fill("Position");
   await fieldForm.getByRole("button", { name: "Add field" }).click();
-  await expect(addForm.getByLabel("Position")).toBeVisible();
+  await expect(fieldForm.getByLabel("Field label")).toHaveValue("");
 
-  await addForm.getByLabel("Display name").fill("Alice");
-  await addForm.getByRole("button", { name: "Add Player" }).click();
+  await addPlayerEntry(page, "Alice");
   await expect(table.getByRole("row")).toHaveCount(2);
-  // Saving resets the add form to empty; wait for that reset before the next
-  // fill, otherwise the reset lands after it and clears the new values.
-  await expect(addForm.getByLabel("Display name")).toHaveValue("");
 
-  await addForm.getByLabel("Display name").fill("Bob");
-  await addForm.getByLabel("Role").fill("Captain");
-  await addForm.getByLabel("External Player ID").fill("uid-2");
-  await addForm.getByLabel("Phone number").fill("+15550102030");
-  await addForm.getByLabel("Starting price").fill("25");
-  await addForm.getByLabel("Position").fill("Defender");
-  await addForm.getByRole("button", { name: "Add Player" }).click();
+  const addBob = await openAddPlayer();
+  await addBob.getByLabel("Display name").fill("Bob");
+  await addBob.getByLabel("Role").fill("Captain");
+  await addBob.getByLabel("External Player ID").fill("uid-2");
+  await addBob.getByLabel("Phone number").fill("+15550102030");
+  await addBob.getByLabel("Starting price").fill("25");
+  await addBob.getByLabel("Position").fill("Defender");
+  await addBob.getByRole("button", { name: "Add Player" }).click();
+  await expect(addBob).toBeHidden();
   await expect(table.getByRole("cell", { name: "uid-2" })).toBeVisible();
   await expect(table.getByText("Position: Defender")).toBeVisible();
 
   await expect(table).not.toContainText("+15550102030");
 
-  await addForm.getByLabel("Display name").fill("alice");
-  await addForm.getByRole("button", { name: "Add Player" }).click();
+  await addPlayerEntry(page, "alice");
   await expect(page.getByText("Duplicate display names")).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(4);
 
@@ -100,10 +97,14 @@ test("an Organizer manages Player Entries, custom fields, and duplicate warnings
   await expect(table).not.toContainText("+15550102030");
 
   const bobRow = table.getByRole("row", { name: /Bob/ });
-  await bobRow.getByRole("button", { name: "Edit" }).click();
+  const editForm = await openDialog(
+    page,
+    bobRow.getByRole("button", { name: "Edit" }),
+    "Edit Player",
+  );
   await expect(editForm.getByLabel("Phone number")).toHaveValue("+15550102030");
   await editForm.getByLabel("Role").fill("Coach");
-  await editForm.getByRole("button", { name: "Save Player" }).click();
+  await editForm.getByRole("button", { name: "Save Changes" }).click();
   await expect(table.getByRole("cell", { name: "Coach" })).toBeVisible();
 
   await table

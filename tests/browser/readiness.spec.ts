@@ -5,6 +5,7 @@ import {
   addTeam,
   assignPlayerRepresentative,
   createDraftAuction,
+  openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
@@ -36,29 +37,24 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await signIn(page, uniqueEmail("start-organizer"));
     await createDraftAuction(page, { title: "Startable Auction" });
 
-    await page.getByRole("link", { name: "Players" }).click();
-    await expect(page).toHaveURL(/\/setup\/players$/);
+    await openStation(page, "Players");
     for (const name of ["Alice", "Bob", "Carol", "Dave"]) {
       await addPlayerEntry(page, name);
     }
 
-    await page.getByRole("link", { name: "Teams", exact: true }).click();
-    await expect(page).toHaveURL(/\/setup\/teams$/);
+    await openStation(page, "Teams");
     await addTeam(page, "Reds");
     await addTeam(page, "Blues");
 
     // Readiness reports the unresolved Teams before representatives exist.
-    await page.getByRole("link", { name: "Readiness" }).click();
-    await expect(page).toHaveURL(/\/setup\/readiness$/);
+    await openStation(page, "Readiness");
     await expect(page.getByText(/still need attention/)).toBeVisible();
 
-    await page.getByRole("link", { name: "Representatives" }).click();
-    await expect(page).toHaveURL(/\/setup\/representatives$/);
+    await openStation(page, "Representatives");
     await assignPlayerRepresentative(page, "Reds", "Alice", firstRepEmail);
     await assignPlayerRepresentative(page, "Blues", "Bob", secondRepEmail);
 
-    await page.getByRole("link", { name: "Rules" }).click();
-    await expect(page).toHaveURL(/\/setup\/rules$/);
+    await openStation(page, "Rules");
     await page.getByLabel("Budget").fill("100");
     await page.getByLabel("Bid Increment").fill("5");
     await page.getByLabel("Minimum Roster size").fill("2");
@@ -67,8 +63,7 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await page.getByRole("button", { name: "Save Rules" }).click();
     await expect(page.getByRole("status")).toHaveText("Saved");
 
-    await page.getByRole("link", { name: "Readiness" }).click();
-    await expect(page).toHaveURL(/\/setup\/readiness$/);
+    await openStation(page, "Readiness");
     await expect(
       page.getByText("Every requirement holds. This Auction is Ready."),
     ).toBeVisible();
@@ -77,12 +72,14 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await expect(page).toHaveURL(/\/app$/);
 
     const startedRow = page
-      .locator("a")
+      .getByRole("row")
       .filter({ hasText: "Startable Auction" });
-    await expect(startedRow.getByText("live", { exact: true })).toBeVisible();
+    await expect(startedRow.getByText("Live", { exact: true })).toBeVisible();
 
     // The dashboard opens the private Live console for a Live Auction.
-    await startedRow.click();
+    await startedRow
+      .getByRole("link", { name: "Open Startable Auction" })
+      .click();
     await expect(page).toHaveURL(/\/live$/);
 
     // The Organizer offers the next Player.
@@ -92,7 +89,7 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     // A Team Representative sees the committed Player and submits the exact Bid.
     const repPage = await firstRepContext.newPage();
     await repPage.goto("/app");
-    await repPage.getByRole("link", { name: /Startable Auction/ }).click();
+    await repPage.getByRole("link", { name: "Open Startable Auction" }).click();
     await expect(repPage).toHaveURL(/\/live$/);
     await repPage.getByRole("button", { name: /^Bid \d+$/ }).click();
     await expect(
@@ -101,14 +98,14 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
 
     // The Organizer's console picks up the committed Bid and its new revision
     // before closing, exactly as a real Organizer would see the leader change.
-    await expect(page.getByText("Reds (leading)")).toBeVisible();
+    await expect(page.getByText("Leading: Reds (leading)")).toBeVisible();
 
     // A Manual Close warning can be cancelled without changing the leader, then
     // finalizes exactly one Sale.
     await page.getByRole("button", { name: "Start 3-second close" }).click();
-    await expect(page.getByText(/Closing in/)).toBeVisible();
+    await expect(page.getByText(/Closing in/).first()).toBeVisible();
     await page.getByRole("button", { name: "Cancel warning" }).click();
-    await expect(page.getByText(/Closing in/)).toBeHidden();
+    await expect(page.getByText(/Closing in/)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Start 3-second close" }).click();
     await expect(page.getByText("No Active Player.")).toBeVisible({

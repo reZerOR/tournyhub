@@ -2,7 +2,13 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { createDraftAuction, signIn, uniqueEmail } from "./helpers";
+import {
+  createDraftAuction,
+  openDialog,
+  openStation,
+  signIn,
+  uniqueEmail,
+} from "./helpers";
 
 /**
  * A focused structural accessibility audit. It checks the properties this
@@ -109,8 +115,8 @@ test("sign-in, dashboard, and setup expose an accessible structure", async ({
   await expect(skipLink).toBeVisible();
 
   await createDraftAuction(page, { title: "Accessible Auction" });
-  for (const section of ["Players", "Teams", "Rules", "Readiness"]) {
-    await page.getByRole("link", { name: section, exact: true }).click();
+  for (const section of ["Players", "Teams", "Rules", "Readiness"] as const) {
+    await openStation(page, section);
     await expect(
       page.getByRole("heading", { name: section, exact: true }),
     ).toBeVisible();
@@ -132,11 +138,15 @@ test("essential actions stay reachable on a phone-sized screen", async ({
 
   // The setup navigation stays a reachable, scrollable row rather than
   // disappearing on a narrow screen.
-  const nav = page.getByRole("navigation", { name: "Auction setup" });
+  const nav = page.getByRole("navigation", { name: "Auction setup tabs" });
   await expect(nav).toBeVisible();
-  await expect(page.getByRole("link", { name: "Readiness" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Readiness/ })).toBeVisible();
 
-  await page.getByRole("link", { name: "Players" }).click();
+  await openStation(page, "Players");
+  await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Player" }),
+    "Add Player",
+  );
   await expect(page.getByLabel("Display name")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add Player" })).toBeVisible();
 });

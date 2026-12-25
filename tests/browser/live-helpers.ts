@@ -7,6 +7,7 @@ import {
   addTeam,
   assignPlayerRepresentative,
   createDraftAuction,
+  openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
@@ -86,19 +87,16 @@ export async function setupLiveAuction(
   await signIn(organizerPage, uniqueEmail("live-organizer"));
   await createDraftAuction(organizerPage, { closeMode, title });
 
-  await organizerPage.getByRole("link", { name: "Players" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/players$/);
+  await openStation(organizerPage, "Players");
   for (const name of players) {
     await addPlayerEntry(organizerPage, name);
   }
 
-  await organizerPage.getByRole("link", { name: "Teams", exact: true }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/teams$/);
+  await openStation(organizerPage, "Teams");
   await addTeam(organizerPage, "Reds");
   await addTeam(organizerPage, "Blues");
 
-  await organizerPage.getByRole("link", { name: "Representatives" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/representatives$/);
+  await openStation(organizerPage, "Representatives");
   await assignPlayerRepresentative(
     organizerPage,
     "Reds",
@@ -112,8 +110,7 @@ export async function setupLiveAuction(
     bluesEmail,
   );
 
-  await organizerPage.getByRole("link", { name: "Rules" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/rules$/);
+  await openStation(organizerPage, "Rules");
   await organizerPage.getByLabel("Budget").fill("100");
   await organizerPage.getByLabel("Bid Increment").fill("5");
   await organizerPage.getByLabel("Minimum Roster size").fill("2");
@@ -127,8 +124,7 @@ export async function setupLiveAuction(
   await organizerPage.getByRole("button", { name: "Save Rules" }).click();
   await expect(organizerPage.getByRole("status")).toHaveText("Saved");
 
-  await organizerPage.getByRole("link", { name: "Readiness" }).click();
-  await expect(organizerPage).toHaveURL(/\/setup\/readiness$/);
+  await openStation(organizerPage, "Readiness");
   await expect(
     organizerPage.getByText("Every requirement holds. This Auction is Ready."),
   ).toBeVisible();
@@ -139,11 +135,11 @@ export async function setupLiveAuction(
   const bluesRepPage = await bluesContext.newPage();
   for (const repPage of [redsRepPage, bluesRepPage]) {
     await repPage.goto("/app");
-    await repPage.getByRole("link", { name: new RegExp(title) }).click();
+    await repPage.getByRole("link", { name: `Open ${title}` }).click();
     await expect(repPage).toHaveURL(/\/live$/);
   }
 
-  await organizerPage.getByRole("link", { name: new RegExp(title) }).click();
+  await organizerPage.getByRole("link", { name: `Open ${title}` }).click();
   await expect(organizerPage).toHaveURL(/\/live$/);
 
   return {
@@ -162,6 +158,14 @@ export async function setupLiveAuction(
 export async function offerRandomPlayer(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Random Player" }).click();
   await expect(page.getByText("No Active Player.")).toBeHidden();
+}
+
+/** Opens the Organizer's corrections, which exist only while Paused. */
+export async function openCorrections(page: Page): Promise<void> {
+  await page
+    .getByRole("button", { name: /Organizer Administration & Controls/ })
+    .click();
+  await page.getByRole("button", { name: "Corrections & Reversals" }).click();
 }
 
 /** Waits until the displayed Timed Close countdown falls below `seconds`. */
