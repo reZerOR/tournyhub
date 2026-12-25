@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -31,6 +31,7 @@ const INPUT_CLASS =
  * cannot be pointed at another Auction or carry a token in a query string.
  */
 export function FeedbackForm({ page }: { page?: string }) {
+  const id = useId();
   const pathname = usePathname();
   const reportedPage = page ?? pathname;
   const [category, setCategory] = useState<FeedbackCategory>(
@@ -65,7 +66,7 @@ export function FeedbackForm({ page }: { page?: string }) {
   return (
     <form className="flex flex-col gap-3" onSubmit={submit}>
       <Field className="max-w-xs">
-        <FieldLabel htmlFor="feedback-category">Category</FieldLabel>
+        <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
         <Select
           items={FEEDBACK_CATEGORIES.map((val) => ({
             label: FEEDBACK_CATEGORY_LABELS[val],
@@ -74,7 +75,7 @@ export function FeedbackForm({ page }: { page?: string }) {
           onValueChange={(val) => val && setCategory(val as FeedbackCategory)}
           value={category}
         >
-          <SelectTrigger className="w-full" id="feedback-category">
+          <SelectTrigger className="w-full" id={`${id}-category`}>
             <SelectValue>
               {(val: string | null) =>
                 val && val in FEEDBACK_CATEGORY_LABELS
@@ -96,17 +97,17 @@ export function FeedbackForm({ page }: { page?: string }) {
       </Field>
 
       <Field data-invalid={Boolean(errorMessage)}>
-        <FieldLabel htmlFor="feedback-message">What happened?</FieldLabel>
+        <FieldLabel htmlFor={`${id}-message`}>What happened?</FieldLabel>
         <textarea
-          aria-describedby="feedback-message-help"
+          aria-describedby={`${id}-message-help`}
           aria-invalid={Boolean(errorMessage)}
           className={INPUT_CLASS}
-          id="feedback-message"
+          id={`${id}-message`}
           maxLength={FEEDBACK_LIMITS.messageMax}
           onChange={(event) => setMessage(event.target.value)}
           value={message}
         />
-        <p className="text-sm text-muted-foreground" id="feedback-message-help">
+        <p className="text-sm text-muted-foreground" id={`${id}-message-help`}>
           Reported from {reportedPage}. Do not include phone numbers, codes, or
           invitation links.
         </p>

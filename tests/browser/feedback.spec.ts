@@ -32,16 +32,18 @@ async function latestFeedback(email: string): Promise<{
   }
 }
 
-test("sends feedback and refuses an unauthenticated User", async ({
+test("sends feedback from the current page and refuses an unauthenticated User", async ({
   browser,
   page,
 }) => {
   const email = uniqueEmail("feedback-user");
   await signIn(page, email);
 
-  // The form is one click away in the navigation.
-  await page.getByRole("link", { exact: true, name: "Feedback" }).click();
-  await expect(page).toHaveURL(/\/app\/feedback$/);
+  // The form is reachable from the dashboard without leaving it.
+  await page.getByRole("button", { exact: true, name: "Feedback" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Beta feedback" }),
+  ).toBeVisible();
   await chooseOption(
     page.getByRole("combobox", { name: "Category" }),
     "Something is confusing",
@@ -58,7 +60,7 @@ test("sends feedback and refuses an unauthenticated User", async ({
   expect(report).toMatchObject({
     category: "confusing",
     message: "The Active Player was hard to find on my phone.",
-    page: "/app/feedback",
+    page: "/app",
   });
 
   // An unauthenticated visitor is redirected away from the feedback route.

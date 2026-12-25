@@ -55,6 +55,10 @@ test("an Organizer configures ordered Tiers and assigns a Player", async ({
   // select only shows the new Tier after the server action commits, so waiting
   // for that also confirms the assignment was written.
   await assignTier(page, "Alice", "Gold");
+  // Saving must not take a keyboard user's place in the table away.
+  await expect(
+    page.getByRole("combobox", { name: "Tier for Alice" }),
+  ).toBeFocused();
 
   await page.reload();
   await expect(

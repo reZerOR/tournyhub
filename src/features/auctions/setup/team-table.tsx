@@ -7,7 +7,6 @@ import Image from "next/image";
 import {
   type ColumnDef,
   type SortingState,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -57,6 +56,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type { SerializedTeam } from "@/features/auctions/setup/serialize-team";
 
 function representativeLabel(team: SerializedTeam): string {
@@ -195,6 +195,8 @@ export function TeamTable({
                     className="size-full object-contain p-0.5"
                     height={32}
                     src={team.logoHref}
+                    // The logo route needs the session, which the optimizer drops.
+                    unoptimized
                     width={32}
                   />
                 </div>
@@ -402,7 +404,7 @@ export function TeamTable({
                   <TableHead key={header.id}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : renderTemplate(
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
@@ -417,7 +419,7 @@ export function TeamTable({
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
-                      {flexRender(
+                      {renderTemplate(
                         cell.column.columnDef.cell,
                         cell.getContext(),
                       )}

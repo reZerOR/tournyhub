@@ -236,15 +236,6 @@ export async function assignTier(
   tierName: string,
 ): Promise<void> {
   const select = page.getByRole("combobox", { name: `Tier for ${playerName}` });
-  // Saving a Tier refreshes the route, and the assignments table remounts its
-  // cells on every render, which closes a list that is already open. Reopen it
-  // until the choice lands.
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await select.click({ timeout: 2_000 });
-    await page
-      .getByRole("option", { exact: true, name: tierName })
-      .click({ timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
+  await chooseOption(select, tierName);
   await expect(selectedOption(select)).toHaveText(tierName);
 }

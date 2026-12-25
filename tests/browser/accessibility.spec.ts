@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  addPlayerEntry,
+  addTier,
   createDraftAuction,
   openAddDialog,
   openStation,
@@ -32,6 +34,10 @@ async function auditPage(page: Page): Promise<string[]> {
       );
     }
 
+    const mains = document.querySelectorAll("main").length;
+    if (mains !== 1)
+      problems.push(`expected one main landmark, found ${mains}`);
+
     const ids = new Map<string, number>();
     document.querySelectorAll("[id]").forEach((element) => {
       const id = element.getAttribute("id")!;
@@ -42,6 +48,14 @@ async function auditPage(page: Page): Promise<string[]> {
     }
 
     const labelled = (element: Element): boolean => {
+      // The form proxies behind custom selects and checkboxes are neither
+      // announced nor focusable; the visible control carries the name.
+      if (
+        element.getAttribute("aria-hidden") === "true" &&
+        element.getAttribute("tabindex") === "-1"
+      ) {
+        return true;
+      }
       const aria = element.getAttribute("aria-label");
       if (aria && aria.trim().length > 0) return true;
       const labelledBy = element.getAttribute("aria-labelledby");
@@ -123,6 +137,24 @@ test("sign-in, dashboard, and setup expose an accessible structure", async ({
     ).toBeVisible();
     expect(await auditPage(page)).toEqual([]);
   }
+});
+
+test("the Tiers station exposes an accessible structure", async ({ page }) => {
+  await signIn(page, uniqueEmail("a11y-tiers"));
+  await createDraftAuction(page, {
+    rulesMode: "Tiered Rules",
+    title: "Accessible Tiers",
+  });
+  await openStation(page, "Players");
+  await addPlayerEntry(page, "Alice");
+  await openStation(page, "Tiers");
+  await addTier(page, {
+    max: "2",
+    min: "0",
+    name: "Gold",
+    startingPrice: "50",
+  });
+  expect(await auditPage(page)).toEqual([]);
 });
 
 test("essential actions stay reachable on a phone-sized screen", async ({

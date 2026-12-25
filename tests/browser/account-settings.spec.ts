@@ -45,7 +45,10 @@ test("a User can update a persistent account profile", async ({ page }) => {
   await page.getByLabel("Display name").fill("Tournament Director");
   await page.getByRole("button", { name: "Save profile" }).click();
 
-  await expect(page.getByRole("status")).toHaveText("Profile updated.");
+  // Loading spinners are statuses too, so pick the message out by its text.
+  await expect(
+    page.getByRole("status").filter({ hasText: "Profile updated." }),
+  ).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await page.reload();
   await expect(page.getByLabel("Display name")).toHaveValue(

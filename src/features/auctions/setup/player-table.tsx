@@ -7,7 +7,6 @@ import {
   type ColumnDef,
   type ColumnFiltersState,
   type SortingState,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -58,6 +57,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { normalizeDisplayName } from "@/domain/player-entry";
+import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type {
   SerializedCustomPlayerField,
   SerializedPlayerEntry,
@@ -432,7 +432,7 @@ export function PlayerTable({
                   <TableHead key={header.id}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : renderTemplate(
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
@@ -447,7 +447,7 @@ export function PlayerTable({
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
-                      {flexRender(
+                      {renderTemplate(
                         cell.column.columnDef.cell,
                         cell.getContext(),
                       )}

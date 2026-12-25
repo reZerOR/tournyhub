@@ -82,6 +82,32 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
   await expect(table.getByRole("row")).toHaveCount(2);
 });
 
+test("an Organizer uploads and removes a Team logo", async ({ page }) => {
+  await signIn(page, uniqueEmail("teams-logo"));
+  await createDraftAuction(page, { title: "Logo Draft" });
+  await openTeams(page);
+  await addTeam(page, "Reds");
+
+  const file = page.getByLabel("Logo file for Reds");
+  await file.setInputFiles("src/app/apple-icon.png");
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByRole("button", { name: "Remove logo" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await expect(file).toHaveValue("");
+
+  // The logo is private, so it only renders if the session reaches its route.
+  await expect
+    .poll(() =>
+      page
+        .getByRole("img", { name: "Reds logo" })
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Remove logo" }).click();
+  await expect(page.getByRole("img", { name: "Reds logo" })).toBeHidden();
+});
+
 test("Calculate Teams lists feasible counts and creates unnamed Teams", async ({
   page,
 }) => {
