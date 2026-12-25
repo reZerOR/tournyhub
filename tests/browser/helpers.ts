@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 export function uniqueEmail(label: string): string {
   return `browser-${label}-${Date.now()}-${Math.floor(
@@ -82,13 +82,69 @@ export async function createDraftAuction(
   await expect(page).toHaveURL(/\/app\/auctions\/[^/]+\/setup\/basics$/);
 }
 
+/** Moves to a Setup station through the station rail. */
+export async function openStation(
+  page: Page,
+  station:
+    | "Basics"
+    | "Players"
+    | "Readiness"
+    | "Representatives"
+    | "Rules"
+    | "Teams"
+    | "Tiers",
+): Promise<void> {
+  // Scoped to the rail: the sidebar also links to the signed-in User, whose
+  // test email can contain a station's name. A station's accessible name ends
+  // with its open requirements, so only its beginning is fixed.
+  await page
+    .getByRole("navigation", { name: "Auction setup tabs" })
+    .getByRole("link", { name: new RegExp(`^${station}`) })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/setup/${station.toLowerCase()}$`));
+}
+
+/** Picks one option of a custom Select by its visible label. */
+export async function chooseOption(
+  page: Page,
+  select: Locator,
+  option: string,
+): Promise<void> {
+  await select.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(select).toContainText(option);
+}
+
+/** Opens an "Add …" or "Edit …" dialog and returns it. */
+export async function openDialog(
+  page: Page,
+  trigger: Locator,
+  title: string,
+): Promise<Locator> {
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
 export async function addTeam(page: Page, name: string): Promise<void> {
-  const addForm = page
-    .locator("form")
-    .filter({ has: page.getByRole("button", { name: "Add Team" }) });
-  await addForm.getByLabel("Team name").fill(name);
-  await addForm.getByRole("button", { name: "Add Team" }).click();
+  const dialog = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Team" }),
+    "Add Team",
+  );
+  await dialog.getByLabel("Team name").fill(name);
+  await dialog.getByRole("button", { name: "Add Team" }).click();
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
+}
+
+/** The Representatives row of one Team that still needs a Representative. */
+export function representativeRow(page: Page, teamName: string): Locator {
+  return page
+    .locator("li")
+    .filter({ hasText: teamName })
+    .filter({ has: page.getByLabel("Representative email") });
 }
 
 export async function assignPlayerRepresentative(
@@ -97,17 +153,30 @@ export async function assignPlayerRepresentative(
   playerName: string,
   email: string,
 ): Promise<void> {
-  const row = page
-    .locator("li")
-    .filter({ hasText: teamName })
-    .filter({ has: page.getByLabel("Representative email") });
-  await row.getByLabel("Player Entry").selectOption({ label: playerName });
+  const row = representativeRow(page, teamName);
+  await chooseOption(
+    page,
+    row.getByRole("combobox", { name: "Player Entry" }),
+    playerName,
+  );
   await row.getByLabel("Representative email").fill(email);
   await row
     .getByRole("button", { name: "Assign Player Representative" })
     .click();
+  await expectPlayerRepresentative(page, teamName, playerName);
+}
+
+export async function expectPlayerRepresentative(
+  page: Page,
+  teamName: string,
+  playerName: string,
+): Promise<void> {
+  const row = page
+    .locator("li")
+    .filter({ hasText: teamName })
+    .filter({ hasText: playerName });
   await expect(
-    page.getByText(`Player Representative: ${playerName}`),
+    row.getByText("Player Representative", { exact: true }),
   ).toBeVisible();
 }
 
@@ -115,11 +184,34 @@ export async function addPlayerEntry(
   page: Page,
   displayName: string,
 ): Promise<void> {
-  const addForm = page
-    .locator("form")
-    .filter({ has: page.getByRole("button", { name: "Add Player" }) });
-  await addForm.getByLabel("Display name").fill(displayName);
-  await addForm.getByRole("button", { name: "Add Player" }).click();
-  // Saving resets the add form; wait for that before the next fill.
-  await expect(addForm.getByLabel("Display name")).toHaveValue("");
+  const dialog = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Player" }),
+    "Add Player",
+  );
+  await dialog.getByLabel("Display name").fill(displayName);
+  await dialog.getByRole("button", { name: "Add Player" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+export interface TierInput {
+  label: string;
+  max: string;
+  min: string;
+  price: string;
+}
+
+export async function addTier(page: Page, tier: TierInput): Promise<void> {
+  const dialog = await openDialog(
+    page,
+    // An empty ladder offers the same action a second time.
+    page.getByRole("button", { name: "Add Tier" }).first(),
+    "Add Tier",
+  );
+  await dialog.getByLabel("Tier name").fill(tier.label);
+  await dialog.getByLabel("Starting Price").fill(tier.price);
+  await dialog.getByLabel("Min per Team").fill(tier.min);
+  await dialog.getByLabel("Max per Team").fill(tier.max);
+  await dialog.getByRole("button", { name: "Add Tier" }).click();
+  await expect(dialog).toBeHidden();
 }

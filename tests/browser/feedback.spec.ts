@@ -1,8 +1,10 @@
 import { Pool } from "pg";
 
+import { FEEDBACK_CATEGORY_LABELS } from "../../src/domain/feedback";
+
 import { expect, test } from "./fixtures";
 
-import { signIn, uniqueEmail } from "./helpers";
+import { chooseOption, openDialog, signIn, uniqueEmail } from "./helpers";
 
 async function latestFeedback(email: string): Promise<{
   category: string;
@@ -40,8 +42,16 @@ test("sends feedback from the current page and refuses an unauthenticated User",
   await signIn(page, email);
 
   // The form is reachable from the dashboard without leaving it.
-  await page.getByText("Beta feedback").click();
-  await page.getByLabel("Category").selectOption("confusing");
+  await openDialog(
+    page,
+    page.getByRole("button", { name: "Feedback", exact: true }),
+    "Beta feedback",
+  );
+  await chooseOption(
+    page,
+    page.getByRole("combobox", { name: "Category" }),
+    FEEDBACK_CATEGORY_LABELS.confusing,
+  );
   await page
     .getByLabel("What happened?")
     .fill("The Active Player was hard to find on my phone.");

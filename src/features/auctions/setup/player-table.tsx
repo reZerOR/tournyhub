@@ -7,7 +7,6 @@ import {
   type ColumnDef,
   type ColumnFiltersState,
   type SortingState,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -51,12 +50,14 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { normalizeDisplayName } from "@/domain/player-entry";
+import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type {
   SerializedCustomPlayerField,
   SerializedPlayerEntry,
@@ -367,6 +368,7 @@ export function PlayerTable({
           <div className="relative min-w-[14rem] sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Filter Players"
               className="pl-8"
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder="Filter players by name, role, ID..."
@@ -426,6 +428,7 @@ export function PlayerTable({
       {/* Table */}
       <div className="overflow-hidden rounded-lg border border-border/70">
         <Table>
+          <TableCaption className="sr-only">Player Entries</TableCaption>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -433,7 +436,7 @@ export function PlayerTable({
                   <TableHead key={header.id}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : renderTemplate(
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
@@ -448,7 +451,7 @@ export function PlayerTable({
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
-                      {flexRender(
+                      {renderTemplate(
                         cell.column.columnDef.cell,
                         cell.getContext(),
                       )}

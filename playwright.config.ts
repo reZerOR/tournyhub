@@ -22,6 +22,10 @@ export default defineConfig({
   // honest about that rule; each live spec also clears any leftover running
   // Auction before it starts.
   workers: 1,
+  // The suite runs against `next dev`, which compiles each route on its first
+  // visit. On a cold CI runner that alone can outlast Playwright's defaults.
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL,
     trace: "on-first-retry",

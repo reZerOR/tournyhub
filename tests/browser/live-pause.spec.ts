@@ -23,15 +23,21 @@ test("pauses and resumes a Live Auction without losing the Active Player", async
   try {
     await offerRandomPlayer(page);
     await expect(
-      page.getByRole("heading", { name: "Live Auction" }),
+      page.getByRole("heading", { level: 2, name: "Live Auction" }),
     ).toBeVisible();
     await expect(
       setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
     ).toBeVisible({ timeout: 20_000 });
 
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
-    await expect(page.getByText(/Bidding is suspended/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("The Auction is paused. Bidding is suspended.", {
+        exact: true,
+      }),
+    ).toBeVisible();
 
     // The Representative console refuses Bids while the Auction is Paused, and
     // still shows the same Active Player.
@@ -47,7 +53,7 @@ test("pauses and resumes a Live Auction without losing the Active Player", async
 
     await page.getByRole("button", { name: "Resume Auction" }).click();
     await expect(
-      page.getByRole("heading", { name: "Live Auction" }),
+      page.getByRole("heading", { level: 2, name: "Live Auction" }),
     ).toBeVisible();
     await expect(
       setup.redsRepPage.getByRole("button", { name: /^Bid \d+$/ }),
@@ -55,7 +61,9 @@ test("pauses and resumes a Live Auction without losing the Active Player", async
 
     // Repeated pause and resume keep one Active Player.
     await page.getByRole("button", { name: "Pause Auction" }).click();
-    await expect(page.getByRole("heading", { name: "Paused" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Paused" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Resume Auction" }).click();
     await expect(page.getByText("No Active Player.")).toBeHidden();
   } finally {
@@ -129,7 +137,7 @@ test("shows connection health, disables controls offline, and replaces state on 
     // Losing the connection makes the console stale, which disables bidding.
     await setup.redsRepPage.context().setOffline(true);
     await expect(
-      setup.redsRepPage.getByText("Reconnecting…", { exact: true }),
+      setup.redsRepPage.getByText("Connection: Reconnecting…"),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
       setup.redsRepPage.getByText("Reconnecting before bidding is available…"),

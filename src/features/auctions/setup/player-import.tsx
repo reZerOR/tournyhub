@@ -300,16 +300,16 @@ export function PlayerImport({
                   onValueChange={(val) => val && applyWorksheet(val)}
                   value={worksheetName}
                 >
-                  <SelectTrigger className="w-full" id="player-import-worksheet">
+                  <SelectTrigger
+                    className="w-full"
+                    id="player-import-worksheet"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       {previewData.worksheets.map((candidate) => (
-                        <SelectItem
-                          key={candidate.name}
-                          value={candidate.name}
-                        >
+                        <SelectItem key={candidate.name} value={candidate.name}>
                           {candidate.name}
                         </SelectItem>
                       ))}
@@ -345,9 +345,7 @@ export function PlayerImport({
                       if (!val) return;
                       setMapping((previous) =>
                         previous.map((value, position) =>
-                          position === index
-                            ? (val as ImportTarget)
-                            : value,
+                          position === index ? (val as ImportTarget) : value,
                         ),
                       );
                       setCommandId(crypto.randomUUID());
@@ -362,21 +360,16 @@ export function PlayerImport({
                         {(val: string | null) =>
                           val === "ignore"
                             ? "Do not import"
-                            : (targetOptions.find((o) => o.value === val)?.label ??
-                              val)
+                            : (targetOptions.find((o) => o.value === val)
+                                ?.label ?? val)
                         }
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="ignore">
-                          Do not import
-                        </SelectItem>
+                        <SelectItem value="ignore">Do not import</SelectItem>
                         {targetOptions.map((option) => (
-                          <SelectItem
-                            key={option.value}
-                            value={option.value}
-                          >
+                          <SelectItem key={option.value} value={option.value}>
                             {option.label}
                           </SelectItem>
                         ))}

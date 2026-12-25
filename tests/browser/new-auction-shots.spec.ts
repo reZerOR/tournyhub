@@ -3,7 +3,10 @@ import { expect, test } from "./fixtures";
 import {
   addPlayerEntry,
   addTeam,
+  addTier,
   assignPlayerRepresentative,
+  chooseOption,
+  openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
@@ -83,28 +86,24 @@ test("capture the setup console shots", async ({ browser, page }) => {
     await shoot(page, "basics-desktop");
     await shoot(page, "basics-mobile", { width: 390, height: 844 });
 
-    await page.getByRole("link", { name: "Players" }).click();
-    await expect(page).toHaveURL(/\/setup\/players$/);
+    await openStation(page, "Players");
     for (const name of ["Alice", "Bob", "Carol", "Dave"]) {
       await addPlayerEntry(page, name);
     }
     await shoot(page, "players-desktop");
     await shoot(page, "players-mobile", { width: 390, height: 844 });
 
-    await page.getByRole("link", { name: "Teams", exact: true }).click();
-    await expect(page).toHaveURL(/\/setup\/teams$/);
+    await openStation(page, "Teams");
     await addTeam(page, "Reds");
     await addTeam(page, "Blues");
     await shoot(page, "teams-desktop");
 
-    await page.getByRole("link", { name: "Representatives" }).click();
-    await expect(page).toHaveURL(/\/setup\/representatives$/);
+    await openStation(page, "Representatives");
     await assignPlayerRepresentative(page, "Reds", "Alice", redsEmail);
     await assignPlayerRepresentative(page, "Blues", "Bob", bluesEmail);
     await shoot(page, "representatives-desktop");
 
-    await page.getByRole("link", { name: "Rules" }).click();
-    await expect(page).toHaveURL(/\/setup\/rules$/);
+    await openStation(page, "Rules");
     await page.getByLabel("Budget").fill("100");
     await page.getByLabel("Bid Increment").fill("5");
     await page.getByLabel("Minimum Roster size").fill("2");
@@ -113,28 +112,20 @@ test("capture the setup console shots", async ({ browser, page }) => {
     await expect(page.getByRole("status")).toHaveText("Saved");
     await shoot(page, "rules-desktop");
 
-    await page.getByRole("link", { name: "Tiers" }).click();
-    await expect(page).toHaveURL(/\/setup\/tiers$/);
-    await page.getByLabel("New Tier name").fill("Gold");
-    await page.locator("#new-tier-price").fill("50");
-    await page.locator("#new-tier-min").fill("1");
-    await page.locator("#new-tier-max").fill("2");
-    await page.getByRole("button", { name: "Add Tier" }).click();
-    await expect(page.locator("#new-tier-label")).toHaveValue("");
+    await openStation(page, "Tiers");
+    await addTier(page, { label: "Gold", max: "2", min: "1", price: "50" });
 
     // Every biddable Player needs a Tier before a Tiered Auction can start.
     for (const name of ["Carol", "Dave"]) {
-      const row = page
-        .locator("li")
-        .filter({ hasText: name })
-        .filter({ has: page.locator("select") });
-      await row.locator("select").selectOption({ label: "Gold" });
-      await expect(row.locator("select option:checked")).toHaveText("Gold");
+      await chooseOption(
+        page,
+        page.getByRole("combobox", { name: `Tier for ${name}` }),
+        "Gold",
+      );
     }
     await shoot(page, "tiers-desktop");
 
-    await page.getByRole("link", { name: "Readiness" }).click();
-    await expect(page).toHaveURL(/\/setup\/readiness$/);
+    await openStation(page, "Readiness");
     await expect(
       page.getByText("Every requirement holds. This Auction is Ready."),
     ).toBeVisible();
@@ -146,8 +137,7 @@ test("capture the setup console shots", async ({ browser, page }) => {
       and gate have to re-read on every move rather than replay whatever the
       station looked like the first time it was opened.
     */
-    await page.getByRole("link", { name: "Basics" }).click();
-    await expect(page).toHaveURL(/\/setup\/basics$/);
+    await openStation(page, "Basics");
     await expect(page.getByText("Ready to start")).toBeVisible();
     await shoot(page, "basics-ready-desktop");
     await shoot(page, "basics-ready-mobile", { width: 390, height: 844 });

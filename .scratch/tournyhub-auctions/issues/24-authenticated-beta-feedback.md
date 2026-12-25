@@ -19,13 +19,12 @@
 Implemented in `src/domain/feedback.ts` (categories, limits, and validation),
 `src/server/auction-command/feedback.ts` (`submitFeedback`), the
 `feedback` table in migration `20260922120000`, the `FeedbackForm` in the
-application-shell footer plus the `/app/feedback` route, and
+application-shell sidebar plus the `/app/feedback` route, and
 `src/features/feedback/feedback-actions.ts`.
 
-- **Reachable from every page.** The form lives in a collapsed `Beta feedback`
-  section of the authenticated shell footer, so it is available on every main
-  page without navigating away. It reports the path it was opened on, taken
-  from the URL rather than typed.
+- **Reachable from every page.** The sidebar's `Feedback` button opens the form
+  in a dialog, so it is available on every main page without navigating away. It
+  reports the path it was opened on, taken from the URL rather than typed.
 - **No protected data by construction.** The submitted shape is exactly
   category, message, and page. The table has no column for an Auction, Team,
   snapshot, phone number, or credential, so there is nothing a report could

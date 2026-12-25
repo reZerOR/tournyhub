@@ -170,6 +170,8 @@ function TeamRepresentative({
                 className="size-full object-contain p-0.5"
                 height={32}
                 src={view.team.logoHref}
+                // The logo route needs the session, which the optimizer drops.
+                unoptimized
                 width={32}
               />
             </div>

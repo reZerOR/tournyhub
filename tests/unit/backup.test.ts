@@ -15,12 +15,13 @@ import {
   verifyRestore,
 } from "@/server/operations/backup";
 
-const PROJECT = path.join("E:", "projects", "TournyHub");
+// `path.resolve` keeps these absolute on Windows and on the Linux CI runner.
+const PROJECT = path.resolve("/projects/TournyHub");
 
 describe("backup destination", () => {
   it("accepts an absolute path outside the project", () => {
     expect(() =>
-      validateBackupDestination(path.join("D:", "tournyhub-backups"), PROJECT),
+      validateBackupDestination(path.resolve("/tournyhub-backups"), PROJECT),
     ).not.toThrow();
   });
 
@@ -36,9 +37,9 @@ describe("backup destination", () => {
 
   it("refuses to overwrite an existing artifact", () => {
     expect(() =>
-      assertArtifactAbsent(path.join("D:", "a.dump"), false),
+      assertArtifactAbsent(path.resolve("/a.dump"), false),
     ).not.toThrow();
-    expect(() => assertArtifactAbsent(path.join("D:", "a.dump"), true)).toThrow(
+    expect(() => assertArtifactAbsent(path.resolve("/a.dump"), true)).toThrow(
       /already exists/,
     );
   });

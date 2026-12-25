@@ -1,21 +1,24 @@
-import type { Pool, PoolClient } from "pg";
+import { randomUUID } from "node:crypto";
 
+import type { Pool } from "pg";
+
+import type { AuctionStatus, RulesMode } from "@/domain/auction";
 import {
   ANTI_SNIPE_SECONDS,
   BID_REJECTION_MESSAGES,
   nextBidAmount,
   type BidRejectionReason,
 } from "@/domain/live";
-import { bidKeepsLegalCompletion } from "@/server/auction-command/legal-completion-check";
+import type { LiveDeltaEvent } from "@/domain/live-delta";
 import {
-  bumpRevision,
-  findStoredCommand,
-  type LiveCommandOutcome,
-  lockLiveAuction,
-  storeCommand,
-  writeAuditEntry,
-} from "@/server/auction-command/live-command";
+  bidKeepsLegalCompletion,
+  FEASIBILITY_SQL,
+  type FeasibilityDocument,
+  toFeasibility,
+} from "@/server/auction-command/legal-completion-check";
+import type { LiveCommandOutcome } from "@/server/auction-command/live-command";
 import { isUniqueViolation } from "@/server/database/pg-error";
+import type { Queryable } from "@/server/database/queryable";
 
 export interface PlaceBidInput {
   actorUserId: string;
@@ -30,6 +33,8 @@ export interface PlaceBidInput {
 export interface PlaceBidResult {
   amount: number;
   bidAttemptId: string;
+  /** The committed change as it is broadcast. Absent on a replayed command. */
+  delta?: LiveDeltaEvent;
   presentationId: string;
   teamId: string;
 }
@@ -44,410 +49,354 @@ type StoredBidOutcome =
     }
   | { reason: BidRejectionReason; status: "rejected" };
 
-interface PresentationRow {
-  close_deadline: Date | null;
-  id: string;
-  player_entry_id: string;
-  starting_price: number;
-  state: string;
-  tier_id: null | string;
-  warning_deadline: Date | null;
-}
+/**
+ * A Bid that keeps losing its commit to other changes gives up as stale rather
+ * than looping. One retry is normal: it reads why the first commit was refused.
+ */
+const MAX_ATTEMPTS = 3;
 
-interface TeamStateRow {
-  budget: null | number;
-  roster_max: null | number;
-  roster_min: null | number;
-}
-
-async function loadTeamRosterCount(
-  client: PoolClient,
-  auctionId: string,
-  teamId: string,
-): Promise<{
-  rosterCount: number;
-  spent: number;
-  tierCounts: Map<string, number>;
-}> {
-  const spend = await client.query<{ count: number; spent: number }>(
-    `select coalesce(sum("amount") filter (where "reversed_at" is null), 0)::int as spent,
-            count(*) filter (where "reversed_at" is null)::int as count
-       from "sale" where "auction_id" = $1 and "team_id" = $2`,
-    [auctionId, teamId],
-  );
-  const reps = await client.query<{ count: number; tier_id: null | string }>(
-    `select "tier_id", count(*)::int as count from "player_entry"
-      where "auction_id" = $1 and "team_id" = $2 and "is_representative"
-      group by "tier_id"`,
-    [auctionId, teamId],
-  );
-  const salesByTier = await client.query<{
-    count: number;
-    tier_id: null | string;
-  }>(
-    `select pe."tier_id", count(*)::int as count
-       from "sale" s join "player_entry" pe on pe."id" = s."player_entry_id"
-      where s."auction_id" = $1 and s."team_id" = $2 and s."reversed_at" is null
-      group by pe."tier_id"`,
-    [auctionId, teamId],
-  );
-
-  const tierCounts = new Map<string, number>();
-  let rosterCount = spend.rows[0]!.count;
-  const add = (tierId: null | string, count: number) => {
-    tierCounts.set(
-      tierId ?? "unassigned",
-      (tierCounts.get(tierId ?? "unassigned") ?? 0) + count,
-    );
-  };
-  for (const row of reps.rows) {
-    add(row.tier_id, row.count);
-    rosterCount += row.count;
-  }
-  for (const row of salesByTier.rows) {
-    add(row.tier_id, row.count);
-  }
-
-  return { rosterCount, spent: spend.rows[0]!.spent, tierCounts };
-}
-
-async function currentAcceptedBid(
-  client: PoolClient,
-  presentationId: string,
-): Promise<null | { amount: number; attemptId: string; teamId: string }> {
-  const result = await client.query<{
-    amount: number;
+interface BidStateRow {
+  bid_increment: null | number;
+  command: null | { actor_user_id: null | string; result: StoredBidOutcome };
+  feasibility: FeasibilityDocument;
+  leader: null | { amount: number; team_id: string };
+  presentation: null | {
+    expired: boolean;
     id: string;
-    team_id: string;
-  }>(
-    `select "id", "amount", "team_id" from "bid_attempt"
-      where "presentation_id" = $1 and "status" = 'accepted'
-      order by "amount" desc limit 1`,
-    [presentationId],
-  );
-  const row = result.rows[0];
-  return row
-    ? { amount: row.amount, attemptId: row.id, teamId: row.team_id }
-    : null;
+    player_entry_id: string;
+    starting_price: number;
+    state: string;
+    tier_id: null | string;
+  };
+  represents_team: boolean;
+  revision: number;
+  rules_mode: RulesMode;
+  status: AuctionStatus;
 }
 
 /**
- * Submits the exact next Bid for one Team. The actor and Team are derived from
- * the session; a Bid is validated under the Auction lock against lifecycle,
- * the current Presentation, database time, the exact price, the leader, the
- * Team's Budget and maximums, and Legal Completion. Accepted and rejected
- * attempts are preserved; a duplicate command ID replays its original result.
+ * Everything one Bid is judged against, read in a single statement. One
+ * statement sees one committed state, so every fact belongs to `revision`.
+ */
+async function loadBidState(
+  db: Queryable,
+  input: PlaceBidInput,
+): Promise<BidStateRow | null> {
+  const result = await db.query<BidStateRow>(
+    `select a."status", a."revision", a."rules_mode",
+            exists (
+              select 1 from "team" t
+               where t."id" = $2 and t."auction_id" = a."id"
+                 and t."representative_user_id" = $3) as represents_team,
+            (select json_build_object(
+                      'actor_user_id', c."actor_user_id", 'result', c."result")
+               from "auction_command" c
+              where c."auction_id" = a."id" and c."command_id" = $4) as command,
+            (select json_build_object(
+                      'id', pp."id",
+                      'player_entry_id', pp."player_entry_id",
+                      'tier_id', pp."tier_id",
+                      'starting_price', pp."starting_price",
+                      'state', pp."state",
+                      'expired', coalesce(now() >= pp."warning_deadline", false)
+                              or coalesce(now() >= pp."close_deadline", false))
+               from "player_presentation" pp
+              where pp."id" = $5 and pp."auction_id" = a."id") as presentation,
+            (select json_build_object(
+                      'amount', b."amount", 'team_id', b."team_id")
+               from "bid_attempt" b
+              where b."presentation_id" = $5 and b."status" = 'accepted'
+              order by b."amount" desc limit 1) as leader,
+            (select ars."bid_increment" from "auction_rule_set" ars
+              where ars."auction_id" = a."id") as bid_increment,
+            ${FEASIBILITY_SQL} as feasibility
+       from "auction" a where a."id" = $1`,
+    [
+      input.auctionId,
+      input.teamId,
+      input.actorUserId,
+      input.commandId,
+      input.presentationId,
+    ],
+  );
+  return result.rows[0] ?? null;
+}
+
+/** The first Rule the Bid breaks, or null when it may be committed. */
+function findRuleViolation(
+  state: BidStateRow,
+  presentation: NonNullable<BidStateRow["presentation"]>,
+  input: PlaceBidInput,
+): BidRejectionReason | null {
+  const { amount, teamId } = input;
+  const minimum = nextBidAmount({
+    bidIncrement: state.bid_increment ?? 0,
+    currentAmount: state.leader?.amount ?? null,
+    startingPrice: presentation.starting_price,
+  });
+  if (state.leader?.team_id === teamId) return "already_leading";
+  if (!Number.isInteger(amount) || amount < minimum) return "wrong_amount";
+
+  // An Auction cannot be Live without complete Rules.
+  const feasibility = toFeasibility(state.feasibility);
+  const team = feasibility?.teams.find((candidate) => candidate.id === teamId);
+  if (!feasibility || !team) return "no_legal_completion";
+
+  if (team.spent + amount > team.budget) return "insufficient_budget";
+  if (team.preassignedTotal + 1 > feasibility.rosterMax)
+    return "roster_max_reached";
+  const tierIndex = feasibility.tiers.findIndex(
+    (tier) => tier.id === presentation.tier_id,
+  );
+  if (
+    tierIndex >= 0 &&
+    team.preassignedByTier[tierIndex]! + 1 >
+      feasibility.tiers[tierIndex]!.max_per_team
+  )
+    return "tier_max_reached";
+
+  const possible = bidKeepsLegalCompletion(feasibility, {
+    amount,
+    excludePlayerEntryId: presentation.player_entry_id,
+    playerTierId: presentation.tier_id,
+    rulesMode: state.rules_mode,
+    teamId,
+  });
+  return possible ? null : "no_legal_completion";
+}
+
+/** Formats a database time exactly as `Date.toISOString` does. */
+function isoSql(expression: string): string {
+  return `to_char(${expression} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+}
+
+/**
+ * Commits a judged Bid, or returns null when the state it was judged against is
+ * no longer current.
+ *
+ * The `bumped` update takes the Auction row lock and compares the revision in
+ * the same step. Every shared change to a Live Auction advances the revision, so
+ * an unchanged revision proves that the Budget, Roster, leader, and Legal
+ * Completion facts the Bid was judged on still hold. The deadline is the one
+ * fact that changes without a revision, so it is checked again here against
+ * database time. Every other write selects from `bumped` and therefore happens
+ * only when that update matched; the statement is its own transaction, so the
+ * row lock is never held across a network round trip.
+ */
+async function commitBid(
+  db: Queryable,
+  input: PlaceBidInput,
+  bidIncrement: number,
+): Promise<LiveCommandOutcome<PlaceBidResult> | null> {
+  const result: PlaceBidResult = {
+    amount: input.amount,
+    bidAttemptId: randomUUID(),
+    presentationId: input.presentationId,
+    teamId: input.teamId,
+  };
+  const committed = await db.query<{
+    payload: Record<string, unknown>;
+    revision: number;
+  }>(
+    `with bumped as (
+       update "auction" a
+          set "revision" = a."revision" + 1, "updated_at" = now()
+        where a."id" = $1::uuid and a."status" = 'live'
+          and a."revision" = $2::integer
+          and exists (
+            select 1 from "team" t
+             where t."id" = $3::uuid and t."auction_id" = a."id"
+               and t."representative_user_id" = $4::text)
+          and exists (
+            select 1 from "player_presentation" pp
+             where pp."id" = $5::uuid and pp."auction_id" = a."id"
+               and pp."state" in ('open', 'closing')
+               and (pp."warning_deadline" is null or now() < pp."warning_deadline")
+               and (pp."close_deadline" is null or now() < pp."close_deadline"))
+       returning a."id", a."revision"
+     ),
+     -- A valid Bid during a Manual Close warning cancels the warning and reopens
+     -- bidding. A valid Bid inside the final seconds of a Timed Close moves the
+     -- deadline to database time plus the response window, so a last-second Bid
+     -- always allows a reply.
+     target as (
+       select pp."id", bumped."revision",
+              pp."state" = 'closing' or pp."warning_deadline" is not null
+                as reopens,
+              case when pp."state" = 'open' and pp."warning_deadline" is null
+                    and now() >= pp."close_deadline"
+                                 - $6::integer * interval '1 second'
+                   then now() + $6::integer * interval '1 second'
+                   else pp."close_deadline" end as close_deadline
+         from "player_presentation" pp cross join bumped
+        where pp."id" = $5::uuid
+     ),
+     moved as (
+       update "player_presentation" pp
+          set "state" = 'open', "warning_deadline" = null,
+              "close_deadline" = target.close_deadline, "updated_at" = now()
+         from target
+        where pp."id" = target."id"
+          and (target.reopens
+               or pp."close_deadline" is distinct from target.close_deadline)
+     ),
+     attempt as (
+       insert into "bid_attempt"
+           ("id", "auction_id", "presentation_id", "team_id", "actor_user_id",
+            "command_id", "amount", "status")
+       select $7::uuid, $1::uuid, $5::uuid, $3::uuid, $4::text, $8::text,
+              $9::integer, 'accepted'
+         from bumped
+     ),
+     ledger as (
+       insert into "auction_command"
+           ("auction_id", "command_id", "actor_user_id", "kind", "result")
+       select $1::uuid, $8::text, $4::text, 'place_bid', $10::jsonb from bumped
+     ),
+     audit as (
+       insert into "audit_entry"
+           ("auction_id", "actor_user_id", "action", "details")
+       select $1::uuid, $4::text, 'place_bid',
+              jsonb_build_object('amount', $9::integer,
+                'presentationId', $5::uuid, 'teamId', $3::uuid)
+         from bumped
+     )
+     -- The payload is broadcast as the delta observers apply, so it carries
+     -- everything the console needs to advance without a full snapshot pull.
+     insert into "auction_outbox_event"
+         ("auction_id", "revision", "kind", "payload")
+     select $1::uuid, target."revision", 'bid_accepted',
+            jsonb_build_object(
+              'amount', $9::integer,
+              'bidAttemptId', $7::uuid,
+              'closeDeadline', ${isoSql("target.close_deadline")},
+              'nextBidAmount', $9::integer + $11::integer,
+              'presentationId', $5::uuid,
+              'serverTime', ${isoSql("now()")},
+              'teamId', $3::uuid)
+       from target
+     returning "revision", "payload"`,
+    [
+      input.auctionId,
+      input.expectedRevision,
+      input.teamId,
+      input.actorUserId,
+      input.presentationId,
+      ANTI_SNIPE_SECONDS,
+      result.bidAttemptId,
+      input.commandId,
+      input.amount,
+      JSON.stringify({
+        ...result,
+        status: "accepted",
+      } satisfies StoredBidOutcome),
+      bidIncrement,
+    ],
+  );
+  const row = committed.rows[0];
+  if (!row) return null;
+  return {
+    result: {
+      ...result,
+      delta: {
+        kind: "bid_accepted",
+        payload: row.payload,
+        revision: row.revision,
+      },
+    },
+    revision: row.revision,
+    status: "accepted",
+  };
+}
+
+/** Preserves a Rejected Bid and its replayable result in one statement. */
+async function recordRejection(
+  db: Queryable,
+  input: PlaceBidInput,
+  presentationId: null | string,
+  reason: BidRejectionReason,
+): Promise<void> {
+  await db.query(
+    `with attempt as (
+       insert into "bid_attempt"
+           ("auction_id", "presentation_id", "team_id", "actor_user_id",
+            "command_id", "amount", "status", "reason")
+       select $1::uuid, $2::uuid, $3::uuid, $4::text, $5::text, $6::integer,
+              'rejected', $7::text
+        where $2::uuid is not null
+     )
+     insert into "auction_command"
+         ("auction_id", "command_id", "actor_user_id", "kind", "result")
+     values ($1::uuid, $5::text, $4::text, 'place_bid', $8::jsonb)`,
+    [
+      input.auctionId,
+      presentationId,
+      input.teamId,
+      input.actorUserId,
+      input.commandId,
+      input.amount,
+      reason,
+      JSON.stringify({ reason, status: "rejected" } satisfies StoredBidOutcome),
+    ],
+  );
+}
+
+/**
+ * Submits a Bid for one Team. The actor and Team are derived from the session; a
+ * Bid is validated against lifecycle, the current Presentation, database time,
+ * the price, the leader, the Team's Budget and maximums, and Legal Completion.
+ * Accepted and rejected attempts are preserved; a duplicate command ID replays
+ * its original result.
+ *
+ * Validation happens before the Auction row is locked, and the commit succeeds
+ * only at the exact revision that was validated. Simultaneous Bids therefore
+ * queue for one short statement instead of for each other's validation, and
+ * PostgreSQL still decides the order.
  */
 export async function placeBid(
   pool: Pool,
   input: PlaceBidInput,
 ): Promise<LiveCommandOutcome<PlaceBidResult>> {
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
-    const auction = await lockLiveAuction(client, input.auctionId);
-    if (!auction) {
-      await client.query("rollback");
-      return { status: "unauthorized" };
+  let revision = input.expectedRevision;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const state = await loadBidState(pool, input);
+    if (!state) return { status: "unauthorized" };
+    ({ revision } = state);
+
+    if (!state.represents_team) return reject("not_representative", revision);
+    if (state.command) {
+      return state.command.actor_user_id === input.actorUserId
+        ? replayStored(state.command.result, revision)
+        : { status: "unauthorized" };
     }
 
-    const representative = await client.query(
-      `select 1 from "team"
-        where "id" = $1 and "auction_id" = $2 and "representative_user_id" = $3`,
-      [input.teamId, input.auctionId, input.actorUserId],
-    );
-    if (!representative.rowCount) {
-      await client.query("rollback");
-      return {
-        message: BID_REJECTION_MESSAGES.not_representative,
-        reason: "not_representative",
-        revision: auction.revision,
-        status: "rejected",
-      };
-    }
-
-    const stored = await findStoredCommand<StoredBidOutcome>(
-      client,
-      input.auctionId,
-      input.commandId,
-    );
-    if (stored) {
-      await client.query("rollback");
-      if (stored.actorUserId !== input.actorUserId) {
-        return { status: "unauthorized" };
-      }
-      return replayStored(stored.result, auction.revision);
-    }
-
-    const presentation = await client.query<PresentationRow>(
-      `select "id", "player_entry_id", "tier_id", "starting_price", "state",
-              "warning_deadline", "close_deadline"
-         from "player_presentation" where "id" = $1 and "auction_id" = $2`,
-      [input.presentationId, input.auctionId],
-    );
-    const current = presentation.rows[0];
-    const amount = input.amount;
-    const record = async (reason: BidRejectionReason) =>
-      recordRejection(client, {
-        actorUserId: input.actorUserId,
-        amount,
-        auctionId: input.auctionId,
-        commandId: input.commandId,
-        presentationId: current?.id ?? null,
-        reason,
-        teamId: input.teamId,
-      });
-
-    if (auction.status === "paused") {
-      const outcome = reject("auction_paused", auction.revision);
-      await record("auction_paused");
-      await storeCommand(client, {
-        actorUserId: input.actorUserId,
-        auctionId: input.auctionId,
-        commandId: input.commandId,
-        kind: "place_bid",
-        result: {
-          reason: "auction_paused",
-          status: "rejected",
-        } satisfies StoredBidOutcome,
-      });
-      await client.query("commit");
-      return outcome;
-    }
-    if (auction.status !== "live") {
-      await client.query("rollback");
-      return reject("auction_not_live", auction.revision);
-    }
-    if (input.expectedRevision !== auction.revision) {
-      const outcome = reject("stale_revision", auction.revision);
-      await record("stale_revision");
-      await storeCommand(client, {
-        actorUserId: input.actorUserId,
-        auctionId: input.auctionId,
-        commandId: input.commandId,
-        kind: "place_bid",
-        result: {
-          reason: "stale_revision",
-          status: "rejected",
-        } satisfies StoredBidOutcome,
-      });
-      await client.query("commit");
-      return outcome;
-    }
-    if (!current || (current.state !== "open" && current.state !== "closing")) {
-      await client.query("rollback");
-      return reject("presentation_missing", auction.revision);
-    }
-
-    const time = await client.query<{ now: Date }>(`select now() as now`);
-    const now = time.rows[0]!.now;
-    if (current.warning_deadline && now >= current.warning_deadline) {
-      const outcome = reject("deadline_passed", auction.revision);
-      await record("deadline_passed");
-      await storeCommand(client, {
-        actorUserId: input.actorUserId,
-        auctionId: input.auctionId,
-        commandId: input.commandId,
-        kind: "place_bid",
-        result: {
-          reason: "deadline_passed",
-          status: "rejected",
-        } satisfies StoredBidOutcome,
-      });
-      await client.query("commit");
-      return outcome;
-    }
-    if (current.close_deadline && now >= current.close_deadline) {
-      const outcome = reject("deadline_passed", auction.revision);
-      await record("deadline_passed");
-      await storeCommand(client, {
-        actorUserId: input.actorUserId,
-        auctionId: input.auctionId,
-        commandId: input.commandId,
-        kind: "place_bid",
-        result: {
-          reason: "deadline_passed",
-          status: "rejected",
-        } satisfies StoredBidOutcome,
-      });
-      await client.query("commit");
-      return outcome;
-    }
-
-    const rulesResult = await client.query<
-      TeamStateRow & { bid_increment: null | number }
-    >(
-      `select "budget", "bid_increment", "roster_min", "roster_max"
-         from "auction_rule_set" where "auction_id" = $1`,
-      [input.auctionId],
-    );
-    const rules = rulesResult.rows[0]!;
-    const bidIncrement = rules.bid_increment ?? 0;
-
-    const currentBid = await currentAcceptedBid(client, current.id);
-    const next = nextBidAmount({
-      bidIncrement,
-      currentAmount: currentBid?.amount ?? null,
-      startingPrice: current.starting_price,
-    });
-
-    const state = await loadTeamRosterCount(
-      client,
-      input.auctionId,
-      input.teamId,
-    );
-
-    let reason: BidRejectionReason | null = null;
-    if (currentBid && currentBid.teamId === input.teamId)
-      reason = "already_leading";
-    else if (!Number.isInteger(amount) || amount < next)
-      reason = "wrong_amount";
-    else if (state.spent + amount > (rules.budget ?? 0))
-      reason = "insufficient_budget";
+    const { presentation } = state;
+    let reason: BidRejectionReason | null;
+    if (state.status === "paused") reason = "auction_paused";
+    else if (state.status !== "live")
+      return reject("auction_not_live", revision);
+    else if (input.expectedRevision !== revision) reason = "stale_revision";
     else if (
-      rules.roster_max !== null &&
-      state.rosterCount + 1 > rules.roster_max
+      !presentation ||
+      (presentation.state !== "open" && presentation.state !== "closing")
     )
-      reason = "roster_max_reached";
-    else if (current.tier_id) {
-      const tier = await client.query<{ max_per_team: number }>(
-        `select "max_per_team" from "tier" where "id" = $1`,
-        [current.tier_id],
-      );
-      const max = tier.rows[0]?.max_per_team;
-      if (
-        max !== undefined &&
-        (state.tierCounts.get(current.tier_id) ?? 0) + 1 > max
-      ) {
-        reason = "tier_max_reached";
-      }
-    }
+      return reject("presentation_missing", revision);
+    else if (presentation.expired) reason = "deadline_passed";
+    else reason = findRuleViolation(state, presentation, input);
 
-    if (!reason) {
-      const possible = await bidKeepsLegalCompletion(client, {
-        amount,
-        auctionId: input.auctionId,
-        excludePlayerEntryId: current.player_entry_id,
-        playerTierId: current.tier_id,
-        rulesMode: auction.rulesMode,
-        teamId: input.teamId,
-      });
-      if (!possible) reason = "no_legal_completion";
-    }
-
-    if (reason) {
-      const outcome = reject(reason, auction.revision);
-      await record(reason);
-      await storeCommand(client, {
-        actorUserId: input.actorUserId,
-        auctionId: input.auctionId,
-        commandId: input.commandId,
-        kind: "place_bid",
-        result: { reason, status: "rejected" } satisfies StoredBidOutcome,
-      });
-      await client.query("commit");
-      return outcome;
-    }
-
-    let insert;
     try {
-      insert = await client.query<{ id: string }>(
-        `insert into "bid_attempt"
-            ("auction_id", "presentation_id", "team_id", "actor_user_id",
-             "command_id", "amount", "status", "reason")
-         values ($1, $2, $3, $4, $5, $6, 'accepted', null)
-         returning "id"`,
-        [
-          input.auctionId,
-          current.id,
-          input.teamId,
-          input.actorUserId,
-          input.commandId,
-          amount,
-        ],
-      );
-    } catch (error) {
-      // The unique accepted-price index proves another transaction already won
-      // this price. The Auction lock should prevent it; treat it as a race loss.
-      if (isUniqueViolation(error)) {
-        await client.query("rollback");
-        return reject("wrong_amount", auction.revision);
+      if (reason) {
+        await recordRejection(pool, input, presentation?.id ?? null, reason);
+        return reject(reason, revision);
       }
-      throw error;
+      const accepted = await commitBid(pool, input, state.bid_increment ?? 0);
+      if (accepted) return accepted;
+    } catch (error) {
+      // The same command ID committed first; the next read replays its result.
+      if (!isUniqueViolation(error)) throw error;
     }
-
-    // A valid Bid during a Manual Close warning cancels the warning and reopens
-    // bidding in the same transaction. A valid Bid inside the final seconds of
-    // a Timed Close moves the deadline to database time plus the response
-    // window, so a last-second Bid always allows a reply.
-    let closeDeadline: null | Date = current.close_deadline;
-    if (current.state === "closing" || current.warning_deadline) {
-      await client.query(
-        `update "player_presentation"
-            set "state" = 'open', "warning_deadline" = null, "updated_at" = now()
-          where "id" = $1`,
-        [current.id],
-      );
-    } else if (
-      current.close_deadline &&
-      now.getTime() >=
-        current.close_deadline.getTime() - ANTI_SNIPE_SECONDS * 1000
-    ) {
-      const extended = await client.query<{ close_deadline: Date }>(
-        `update "player_presentation"
-            set "close_deadline" = now() + ($2 || ' seconds')::interval,
-                "updated_at" = now()
-          where "id" = $1
-          returning "close_deadline"`,
-        [current.id, String(ANTI_SNIPE_SECONDS)],
-      );
-      closeDeadline = extended.rows[0]!.close_deadline;
-    }
-
-    const revision = await bumpRevision(
-      client,
-      input.auctionId,
-      "bid_accepted",
-      {
-        amount,
-        // The payload is broadcast as the delta observers apply, so it carries
-        // everything the console needs to advance without a full snapshot pull.
-        bidAttemptId: insert.rows[0]!.id,
-        closeDeadline: closeDeadline?.toISOString() ?? null,
-        nextBidAmount: amount + bidIncrement,
-        presentationId: current.id,
-        serverTime: now.toISOString(),
-        teamId: input.teamId,
-      },
-    );
-
-    const result: PlaceBidResult = {
-      amount,
-      bidAttemptId: insert.rows[0]!.id,
-      presentationId: current.id,
-      teamId: input.teamId,
-    };
-    await storeCommand(client, {
-      actorUserId: input.actorUserId,
-      auctionId: input.auctionId,
-      commandId: input.commandId,
-      kind: "place_bid",
-      result: { ...result, status: "accepted" } satisfies StoredBidOutcome,
-    });
-    await writeAuditEntry(client, {
-      action: "place_bid",
-      actorUserId: input.actorUserId,
-      auctionId: input.auctionId,
-      details: { amount, presentationId: current.id, teamId: input.teamId },
-    });
-    await client.query("commit");
-    return { result, revision, status: "accepted" };
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
   }
+  return reject("stale_revision", revision);
 }
 
 function reject(
@@ -484,34 +433,4 @@ function replayStored(
     revision,
     status: "rejected",
   };
-}
-
-async function recordRejection(
-  client: PoolClient,
-  {
-    actorUserId,
-    amount,
-    auctionId,
-    commandId,
-    presentationId,
-    reason,
-    teamId,
-  }: {
-    actorUserId: string;
-    amount: number;
-    auctionId: string;
-    commandId: string;
-    presentationId: null | string;
-    reason: BidRejectionReason;
-    teamId: string;
-  },
-): Promise<void> {
-  if (!presentationId) return;
-  await client.query(
-    `insert into "bid_attempt"
-        ("auction_id", "presentation_id", "team_id", "actor_user_id",
-         "command_id", "amount", "status", "reason")
-     values ($1, $2, $3, $4, $5, $6, 'rejected', $7)`,
-    [auctionId, presentationId, teamId, actorUserId, commandId, amount, reason],
-  );
 }

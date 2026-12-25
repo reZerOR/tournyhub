@@ -7,7 +7,6 @@ import Image from "next/image";
 import {
   type ColumnDef,
   type SortingState,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -51,11 +50,13 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type { SerializedTeam } from "@/features/auctions/setup/serialize-team";
 
 function representativeLabel(team: SerializedTeam): string {
@@ -196,6 +197,8 @@ export function TeamTable({
                     className="size-full object-contain p-0.5"
                     height={32}
                     src={team.logoHref}
+                    // The logo route needs the session, which the optimizer drops.
+                    unoptimized
                     width={32}
                   />
                 </div>
@@ -366,6 +369,7 @@ export function TeamTable({
           <div className="relative min-w-[14rem] sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Filter Teams"
               className="pl-8"
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder="Filter teams by name, color, role..."
@@ -396,6 +400,7 @@ export function TeamTable({
       {/* Table */}
       <div className="overflow-hidden rounded-lg border border-border/70">
         <Table>
+          <TableCaption className="sr-only">Teams</TableCaption>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -403,7 +408,7 @@ export function TeamTable({
                   <TableHead key={header.id}>
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : renderTemplate(
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
@@ -418,7 +423,7 @@ export function TeamTable({
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
-                      {flexRender(
+                      {renderTemplate(
                         cell.column.columnDef.cell,
                         cell.getContext(),
                       )}

@@ -8,7 +8,6 @@ import {
   type ColumnFiltersState,
   type RowSelectionState,
   type SortingState,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -51,12 +50,14 @@ import {
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { isMustHaveTier } from "@/domain/tier";
+import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type {
   SerializedTier,
   SerializedTierAssignment,
@@ -229,7 +230,6 @@ export function TierAssignmentsTable({
           return (
             <div className="flex items-center justify-end">
               <Select
-                disabled={pending}
                 items={[
                   { label: "Unassigned", value: "unassigned" },
                   ...tiers.map((tier) => {
@@ -257,6 +257,8 @@ export function TierAssignmentsTable({
                     val === "unassigned" || !val ? null : val;
                   await onAssignSingle(assignment.id, targetTierId);
                 }}
+                // Read-only rather than disabled, which would drop focus.
+                readOnly={pending}
                 value={assignment.tierId ?? "unassigned"}
               >
                 <SelectTrigger
@@ -399,6 +401,7 @@ export function TierAssignmentsTable({
             <div className="relative min-w-[14rem] sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                aria-label="Search Players"
                 className="pl-8 text-sm"
                 onChange={(e) => setGlobalFilter(e.target.value)}
                 placeholder="Search players by name or role..."
@@ -526,7 +529,10 @@ export function TierAssignmentsTable({
                 onValueChange={handleBulkAssign}
                 value={bulkActionValue}
               >
-                <SelectTrigger className="w-56">
+                <SelectTrigger
+                  aria-label="Tier for selected players"
+                  className="w-56"
+                >
                   <SelectValue placeholder="Choose a tier..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -593,6 +599,7 @@ export function TierAssignmentsTable({
       {/* TanStack Table */}
       <div className="overflow-hidden rounded-lg border border-border/70">
         <Table>
+          <TableCaption className="sr-only">Tier assignments</TableCaption>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -609,7 +616,7 @@ export function TierAssignmentsTable({
                   >
                     {header.isPlaceholder
                       ? null
-                      : flexRender(
+                      : renderTemplate(
                           header.column.columnDef.header,
                           header.getContext(),
                         )}
@@ -636,7 +643,7 @@ export function TierAssignmentsTable({
                       )}
                       key={cell.id}
                     >
-                      {flexRender(
+                      {renderTemplate(
                         cell.column.columnDef.cell,
                         cell.getContext(),
                       )}

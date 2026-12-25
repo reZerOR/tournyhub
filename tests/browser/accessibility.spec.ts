@@ -2,7 +2,15 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { createDraftAuction, signIn, uniqueEmail } from "./helpers";
+import {
+  addPlayerEntry,
+  addTier,
+  createDraftAuction,
+  openDialog,
+  openStation,
+  signIn,
+  uniqueEmail,
+} from "./helpers";
 
 /**
  * A focused structural accessibility audit. It checks the properties this
@@ -25,6 +33,10 @@ async function auditPage(page: Page): Promise<string[]> {
       );
     }
 
+    const mains = document.querySelectorAll("main").length;
+    if (mains !== 1)
+      problems.push(`expected one main landmark, found ${mains}`);
+
     const ids = new Map<string, number>();
     document.querySelectorAll("[id]").forEach((element) => {
       const id = element.getAttribute("id")!;
@@ -35,6 +47,14 @@ async function auditPage(page: Page): Promise<string[]> {
     }
 
     const labelled = (element: Element): boolean => {
+      // The form proxies behind custom selects and checkboxes are neither
+      // announced nor focusable; the visible control carries the name.
+      if (
+        element.getAttribute("aria-hidden") === "true" &&
+        element.getAttribute("tabindex") === "-1"
+      ) {
+        return true;
+      }
       const aria = element.getAttribute("aria-label");
       if (aria && aria.trim().length > 0) return true;
       const labelledBy = element.getAttribute("aria-labelledby");
@@ -109,13 +129,31 @@ test("sign-in, dashboard, and setup expose an accessible structure", async ({
   await expect(skipLink).toBeVisible();
 
   await createDraftAuction(page, { title: "Accessible Auction" });
-  for (const section of ["Players", "Teams", "Rules", "Readiness"]) {
-    await page.getByRole("link", { name: section, exact: true }).click();
+  for (const section of ["Players", "Teams", "Rules", "Readiness"] as const) {
+    await openStation(page, section);
     await expect(
       page.getByRole("heading", { name: section, exact: true }),
     ).toBeVisible();
     expect(await auditPage(page)).toEqual([]);
   }
+});
+
+test("the Tiers station exposes an accessible structure", async ({ page }) => {
+  await signIn(page, uniqueEmail("a11y-tiers"));
+  await createDraftAuction(page, {
+    rulesMode: "Tiered Rules",
+    title: "Accessible Tiers",
+  });
+  await openStation(page, "Players");
+  await addPlayerEntry(page, "Alice");
+  await openStation(page, "Tiers");
+  await addTier(page, {
+    label: "Gold",
+    max: "2",
+    min: "0",
+    price: "50",
+  });
+  expect(await auditPage(page)).toEqual([]);
 });
 
 test("essential actions stay reachable on a phone-sized screen", async ({
@@ -132,11 +170,15 @@ test("essential actions stay reachable on a phone-sized screen", async ({
 
   // The setup navigation stays a reachable, scrollable row rather than
   // disappearing on a narrow screen.
-  const nav = page.getByRole("navigation", { name: "Auction setup" });
+  const nav = page.getByRole("navigation", { name: "Auction setup tabs" });
   await expect(nav).toBeVisible();
-  await expect(page.getByRole("link", { name: "Readiness" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Readiness/ })).toBeVisible();
 
-  await page.getByRole("link", { name: "Players" }).click();
+  await openStation(page, "Players");
+  await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Player" }),
+    "Add Player",
+  );
   await expect(page.getByLabel("Display name")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add Player" })).toBeVisible();
 });

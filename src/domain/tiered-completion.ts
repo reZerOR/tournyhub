@@ -12,12 +12,12 @@
  *
  * 1. Rejects a snapshot that fails a necessary condition (capacity, overspend,
  *    or too few Players in a Tier).
- * 2. Searches exactly for a witness allocation over the cheapest Players per
- *    Tier, under a fixed node budget. Small Auctions are decided exactly.
- * 3. Falls back to a deterministic heuristic when the exact search runs out of
- *    its node budget. The heuristic only ever reports a completion it actually
- *    constructs, so the engine never claims a Legal Completion that does not
- *    exist.
+ * 2. Tries a deterministic heuristic. It only ever reports a completion it
+ *    actually constructs, so the engine never claims a Legal Completion that
+ *    does not exist.
+ * 3. Otherwise searches exactly for a witness allocation over the cheapest
+ *    Players per Tier, under a fixed node budget. Small Auctions are therefore
+ *    decided exactly.
  *
  * Every returned `possible: true` is backed by a constructed allocation, so the
  * result is safe to gate Readiness and live Bids on.
@@ -63,7 +63,7 @@ export interface TieredCompletionResult {
   reason: null | string;
 }
 
-/** How many allocation nodes the exact search may visit before falling back. */
+/** How many allocation nodes the exact search may visit before giving up. */
 export const TIERED_COMPLETION_NODE_BUDGET = 200_000;
 
 interface TeamState {
@@ -391,17 +391,15 @@ export function evaluateTieredCompletion(
   const prepared = prepare(input);
   if (!isPrepared(prepared)) return prepared;
 
-  const exact = searchExactly(prepared, TIERED_COMPLETION_NODE_BUDGET);
-  if (exact === true) return { possible: true, reason: null };
-  if (exact === false) {
-    return {
-      possible: false,
-      reason:
-        "A Team cannot afford the cheapest Players it still needs within its Budget.",
-    };
-  }
-
-  if (greedyHeuristic(prepared, true) || greedyHeuristic(prepared, false)) {
+  // The heuristics cost microseconds and the exact search can cost its whole
+  // node budget, so they run first. The order cannot change the answer: a
+  // heuristic only succeeds by constructing an allocation, and the exact search
+  // never refutes an allocation that exists.
+  if (
+    greedyHeuristic(prepared, true) ||
+    greedyHeuristic(prepared, false) ||
+    searchExactly(prepared, TIERED_COMPLETION_NODE_BUDGET) === true
+  ) {
     return { possible: true, reason: null };
   }
 

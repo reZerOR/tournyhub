@@ -454,14 +454,17 @@ export function ManageConsole({
                       <SelectValue placeholder="Choose an unopened Tier">
                         {(val: string | null) =>
                           val
-                            ? (unopenedTiers.find((t) => t.id === val)?.label ?? val)
+                            ? (unopenedTiers.find((t) => t.id === val)?.label ??
+                              val)
                             : undefined
                         }
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="">Choose an unopened Tier</SelectItem>
+                        <SelectItem value="">
+                          Choose an unopened Tier
+                        </SelectItem>
                         {unopenedTiers.map((tier) => (
                           <SelectItem key={tier.id} value={tier.id}>
                             {tier.label}

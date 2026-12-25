@@ -306,9 +306,11 @@ async function main() {
    * Every normalized statement that acquires the Auction row lock. Reading only
    * the single top statement by total time would miss a second normalized
    * variant of the same lock (PostgreSQL normalizes by query text), so the
-   * counts are summed.
+   * counts are summed. A Bid takes the same lock inside its one commit
+   * statement, so that statement is counted as well.
    */
   const FOR_UPDATE_MATCH = `%"auction"%for update%`;
+  const BID_COMMIT_MATCH = `with bumped as%`;
   const readLockStats = async () => {
     const row = (
       await pool.query<{
@@ -320,8 +322,8 @@ async function main() {
                 coalesce(sum(total_exec_time), 0) as total_exec_time,
                 coalesce(max(max_exec_time), 0) as max_exec_time
            from pg_stat_statements
-          where query like $1`,
-        [FOR_UPDATE_MATCH],
+          where query like $1 or query like $2`,
+        [FOR_UPDATE_MATCH, BID_COMMIT_MATCH],
       )
     ).rows[0];
     return {

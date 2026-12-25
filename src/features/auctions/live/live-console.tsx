@@ -210,7 +210,7 @@ export function LiveConsole({
     [accept],
   );
 
-  const { realtimeConnected, syncing } = useLiveSync({
+  const { realtimeConnected, resync, syncing } = useLiveSync({
     auctionId,
     revision: snapshot.revision,
     applyDelta,
@@ -283,6 +283,13 @@ export function LiveConsole({
         const payload = await action;
         if (payload.snapshot) {
           accept(payload.snapshot);
+        } else if (payload.delta) {
+          // The Broadcast of the same change may have arrived first.
+          if (
+            payload.delta.revision > previousSnapshot.current.revision &&
+            !applyDelta(payload.delta)
+          )
+            resync();
         } else if (options.completing) {
           setFinished(true);
         }
@@ -312,7 +319,7 @@ export function LiveConsole({
         setPending(false);
       }
     },
-    [accept],
+    [accept, applyDelta, resync],
   );
 
   /**

@@ -2,14 +2,16 @@ import { expect, test } from "./fixtures";
 
 import {
   addPlayerEntry,
+  addTeam,
   createDraftAuction,
+  openDialog,
+  openStation,
   signIn,
   uniqueEmail,
 } from "./helpers";
 
 async function openTeams(page: import("@playwright/test").Page): Promise<void> {
-  await page.getByRole("link", { name: "Teams", exact: true }).click();
-  await expect(page).toHaveURL(/\/setup\/teams$/);
+  await openStation(page, "Teams");
   await expect(
     page.getByRole("heading", { name: "Teams", exact: true }),
   ).toBeVisible();
@@ -27,25 +29,30 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
     page.getByText("You haven't created any Teams yet."),
   ).toBeVisible();
 
-  const addForm = page
-    .locator("form")
-    .filter({ has: page.getByRole("button", { name: "Add Team" }) });
-  await addForm.getByLabel("Team name").fill("Reds");
-  await addForm.getByLabel("Color").fill("#ff0000");
-  await addForm.getByRole("button", { name: "Add Team" }).click();
+  const addDialog = await openDialog(
+    page,
+    page.getByRole("button", { name: "Add Team" }),
+    "Add Team",
+  );
+  await addDialog.getByLabel("Team name").fill("Reds");
+  await addDialog.getByLabel("Team color", { exact: true }).fill("#ff0000");
+  await addDialog.getByRole("button", { name: "Add Team" }).click();
+  await expect(addDialog).toBeHidden();
   await expect(
     table.getByRole("cell", { name: "Reds", exact: true }),
   ).toBeVisible();
 
-  // Names are unique after normalization.
-  await addForm.getByLabel("Team name").fill("  reds ");
-  await addForm.getByRole("button", { name: "Add Team" }).click();
+  // Names are unique after normalization, and the dialog keeps the refused one.
+  await page.getByRole("button", { name: "Add Team" }).click();
+  await addDialog.getByLabel("Team name").fill("  reds ");
+  await addDialog.getByRole("button", { name: "Add Team" }).click();
   await expect(
-    page.getByText("Another Team already uses that name."),
+    addDialog.getByText("Another Team already uses that name."),
   ).toBeVisible();
 
-  await addForm.getByLabel("Team name").fill("Blues");
-  await addForm.getByRole("button", { name: "Add Team" }).click();
+  await addDialog.getByLabel("Team name").fill("Blues");
+  await addDialog.getByRole("button", { name: "Add Team" }).click();
+  await expect(addDialog).toBeHidden();
   await expect(
     table.getByRole("cell", { name: "Blues", exact: true }),
   ).toBeVisible();
@@ -55,12 +62,15 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
   await page.getByRole("button", { name: "Move Blues up" }).click();
   await expect(table.getByRole("row").nth(1)).toContainText("Blues");
 
-  await table
-    .getByRole("row", { name: /Reds/ })
-    .getByRole("button", { name: "Edit" })
-    .click();
-  await page.getByLabel("Team name").last().fill("Crimson");
-  await page.getByRole("button", { name: "Save Team" }).click();
+  const editDialog = await openDialog(
+    page,
+    table
+      .getByRole("row", { name: /Reds/ })
+      .getByRole("button", { name: "Edit" }),
+    "Edit Team",
+  );
+  await editDialog.getByLabel("Team name").fill("Crimson");
+  await editDialog.getByRole("button", { name: "Save Changes" }).click();
   await expect(
     table.getByRole("cell", { name: "Crimson", exact: true }),
   ).toBeVisible();
@@ -78,14 +88,39 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
   await expect(table.getByRole("row")).toHaveCount(2);
 });
 
+test("an Organizer uploads and removes a Team logo", async ({ page }) => {
+  await signIn(page, uniqueEmail("teams-logo"));
+  await createDraftAuction(page, { title: "Logo Draft" });
+  await openTeams(page);
+  await addTeam(page, "Reds");
+
+  const file = page.getByLabel("Logo file for Reds");
+  await file.setInputFiles("src/app/apple-icon.png");
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByRole("button", { name: "Remove logo" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await expect(file).toHaveValue("");
+
+  // The logo is private, so it only renders if the session reaches its route.
+  await expect
+    .poll(() =>
+      page
+        .getByRole("img", { name: "Reds logo" })
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Remove logo" }).click();
+  await expect(page.getByRole("img", { name: "Reds logo" })).toBeHidden();
+});
+
 test("Calculate Teams lists feasible counts and creates unnamed Teams", async ({
   page,
 }) => {
   await signIn(page, uniqueEmail("teams-calculate"));
   await createDraftAuction(page, { title: "Calculation" });
 
-  await page.getByRole("link", { name: "Players" }).click();
-  await expect(page).toHaveURL(/\/setup\/players$/);
+  await openStation(page, "Players");
   await addPlayerEntry(page, "Alice");
   await addPlayerEntry(page, "Bob");
   await addPlayerEntry(page, "Carol");
