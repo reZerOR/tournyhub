@@ -122,7 +122,9 @@ export function useLiveSync(options: UseLiveSyncOptions): {
       );
       const t1 = Date.now();
       if (cancelled) return;
-      // Any answer proves the server can be reached, whatever it says.
+      // A server error means Bids would fail too, so it counts as a failure and
+      // is retried quickly. Any other answer proves the server is working.
+      if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
       failures = 0;
       setUnreachable(false);
       if (response.status === 401 || response.status === 404) {

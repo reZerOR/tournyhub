@@ -96,6 +96,10 @@ import { useLiveSync } from "./use-live-sync";
  * during the 2026-09-23 auction.
  */
 const STALE_AFTER_MS = 45_000;
+/** Shown until the console has confirmed the state with the server again. */
+const NO_ANSWER = "The server did not answer. Checking the latest state…";
+/** How soon the Organizer's console tries again when a close did not finish. */
+const FINALIZE_RETRY_MS = 1_500;
 /** The same window while the Realtime socket is down and polling every 3 s. */
 const DEGRADED_STALE_AFTER_MS = 15_000;
 /**
@@ -152,6 +156,10 @@ export function LiveConsole({
   const [notice, setNotice] = useState<null | string>(null);
   const lastSyncedAt = useRef<number | null>(null);
   const [syncStale, setSyncStale] = useState(false);
+  /** The Player whose close did not finish. A new object asks for a new try. */
+  const [finalizeRetry, setFinalizeRetry] = useState<null | {
+    presentationId: string;
+  }>(null);
   const [expiredFor, setExpiredFor] = useState<{
     deadline: string;
     presentationId: string;
@@ -234,6 +242,8 @@ export function LiveConsole({
       setMessage("You no longer have access to this Auction.");
     },
     onSynced: () => {
+      // The state on screen is confirmed again, so the warning is out of date.
+      setMessage((current) => (current === NO_ANSWER ? null : current));
       lastSyncedAt.current = Date.now();
       setSyncStale(false);
     },
@@ -266,17 +276,22 @@ export function LiveConsole({
 
   useEffect(() => {
     if (role !== "organizer") return;
-    void loadEligiblePlayersAction(auctionId).then((players) => {
-      if (players)
-        setEligible(
-          players.map(({ displayName, id, startingPrice, tierId }) => ({
-            displayName,
-            id,
-            startingPrice,
-            tierId,
-          })),
-        );
-    });
+    void loadEligiblePlayersAction(auctionId).then(
+      (players) => {
+        if (players)
+          setEligible(
+            players.map(({ displayName, id, startingPrice, tierId }) => ({
+              displayName,
+              id,
+              startingPrice,
+              tierId,
+            })),
+          );
+      },
+      // The list is read again on the next change, and the server checks every
+      // choice, so an older list is harmless.
+      () => {},
+    );
   }, [
     auctionId,
     role,
@@ -298,6 +313,8 @@ export function LiveConsole({
         const payload = await action;
         if (payload.snapshot) {
           accept(payload.snapshot);
+        } else if (payload.resync) {
+          resync();
         } else if (payload.delta) {
           // The Broadcast of the same change may have arrived first.
           if (
@@ -328,7 +345,10 @@ export function LiveConsole({
         }
         return payload;
       } catch {
-        setMessage("The connection dropped before the server answered.");
+        // The command may have been committed before its answer was lost, so
+        // the console asks what is true instead of leaving a guess on screen.
+        setMessage(NO_ANSWER);
+        resync();
         return null;
       } finally {
         setPending(false);
@@ -490,18 +510,43 @@ export function LiveConsole({
         return;
       if (finalizingFor.current === presentationId) return;
       finalizingFor.current = presentationId;
-      void dispatch(finalizeAction(auctionId, { presentationId }));
+      void dispatch(finalizeAction(auctionId, { presentationId })).then(
+        (payload) => {
+          const settled =
+            payload !== null &&
+            !(
+              payload.outcome.status === "rejected" &&
+              payload.outcome.reason === "too_early"
+            );
+          if (settled) return;
+          // Nothing was finalized. Without another try the Player would stay on
+          // "Finalizing" until someone pressed the button.
+          finalizingFor.current = null;
+          setFinalizeRetry({ presentationId });
+        },
+      );
     };
-    if (role === "organizer") {
+    const retrying = finalizeRetry?.presentationId === presentationId;
+    if (role === "organizer" && !retrying) {
       finalize();
       return;
     }
     const timer = setTimeout(
       finalize,
-      REPRESENTATIVE_WAKE_GRACE_MS + Math.random() * 1_000,
+      role === "organizer"
+        ? FINALIZE_RETRY_MS
+        : REPRESENTATIVE_WAKE_GRACE_MS + Math.random() * 1_000,
     );
     return () => clearTimeout(timer);
-  }, [activeDeadline, activePlayer, auctionId, dispatch, finalizing, role]);
+  }, [
+    activeDeadline,
+    activePlayer,
+    auctionId,
+    dispatch,
+    finalizeRetry,
+    finalizing,
+    role,
+  ]);
 
   const nextBid = snapshot.nextBidAmount;
 

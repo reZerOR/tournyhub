@@ -39,6 +39,7 @@
     "@next/env": "^16.3.5",
     "@supabase/supabase-js": "^2.117.1",
     "@tanstack/react-table": "^8.21.3",
+    "@vercel/functions": "^4.0.8",
     "better-auth": "^1.7.5",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.3.0",
