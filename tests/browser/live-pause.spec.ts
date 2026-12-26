@@ -128,7 +128,7 @@ test("shows connection health, disables controls offline, and replaces state on 
     await setup.redsRepPage.context().setOffline(true);
     await expect(
       setup.redsRepPage.getByText("Reconnecting…", { exact: true }),
-    ).toBeVisible({ timeout: 30_000 });
+    ).toBeVisible({ timeout: 5_000 });
     await expect(
       setup.redsRepPage.getByText("Reconnecting before bidding is available…"),
     ).toBeVisible();
@@ -144,6 +144,22 @@ test("shows connection health, disables controls offline, and replaces state on 
     await expect(
       setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
     ).toBeVisible({ timeout: 30_000 });
+
+    // A network that drops requests without the browser noticing shows too,
+    // after a second failure rules out a single blip.
+    const snapshots = /\/api\/auctions\/[^/]+\/snapshot/;
+    await setup.redsRepPage.route(snapshots, (route) => route.abort());
+    await setup.redsRepPage.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect(
+      setup.redsRepPage.getByText("Reconnecting…", { exact: true }),
+    ).toBeVisible({ timeout: 10_000 });
+    await setup.redsRepPage.unroute(snapshots);
+    // Recovery needs no help: the console keeps retrying by itself.
+    await expect(
+      setup.redsRepPage.getByRole("button", { name: NEXT_BID }),
+    ).toBeVisible({ timeout: 10_000 });
 
     // The Organizer pauses twice, so the Representative missed revisions and
     // must converge on the same authoritative revision.

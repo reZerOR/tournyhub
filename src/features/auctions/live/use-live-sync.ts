@@ -20,6 +20,8 @@ type PullResponse =
 const FALLBACK_POLL_MS = 15_000;
 /** Faster checks while the socket is down or not yet connected. */
 const DEGRADED_POLL_MS = 3_000;
+/** One failed request can be a blip. Two in a row is a lost connection. */
+const FAILURES_UNTIL_UNREACHABLE = 2;
 const MAX_CLOCK_SAMPLES = 8;
 
 let browserClient: SupabaseClient | null = null;
@@ -68,10 +70,16 @@ export function useLiveSync(options: UseLiveSyncOptions): {
    * connection, so the console must not degrade its controls for one.
    */
   syncing: boolean;
+  /**
+   * True once the browser reports it is offline or checks fail outright. Unlike
+   * a slow check this is certain, so the console need not wait to act on it.
+   */
+  unreachable: boolean;
 } {
   const { auctionId } = options;
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const revisionRef = useRef(options.revision);
   const handlers = useRef(options);
   const pullRef = useRef<() => void>(() => {});
@@ -87,6 +95,7 @@ export function useLiveSync(options: UseLiveSyncOptions): {
     let socketUp = false;
     let inFlight = false;
     let again = false;
+    let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let channel: RealtimeChannel | null = null;
     const samples: { offset: number; rtt: number }[] = [];
@@ -113,6 +122,9 @@ export function useLiveSync(options: UseLiveSyncOptions): {
       );
       const t1 = Date.now();
       if (cancelled) return;
+      // Any answer proves the server can be reached, whatever it says.
+      failures = 0;
+      setUnreachable(false);
       if (response.status === 401 || response.status === 404) {
         handlers.current.onLost?.();
         return;
@@ -149,7 +161,12 @@ export function useLiveSync(options: UseLiveSyncOptions): {
           await pullOnce();
         } while (again && !cancelled);
       } catch {
-        // Retried by the next trigger or the fallback timer.
+        // Retried soon by the timer, even while the socket still looks healthy.
+        failures += 1;
+        if (!cancelled) {
+          if (failures >= FAILURES_UNTIL_UNREACHABLE) setUnreachable(true);
+          reschedule();
+        }
       } finally {
         inFlight = false;
         if (!cancelled) setSyncing(false);
@@ -162,6 +179,11 @@ export function useLiveSync(options: UseLiveSyncOptions): {
       if (socketUp === up) return;
       socketUp = up;
       if (!cancelled) setRealtimeConnected(up);
+      reschedule();
+    }
+
+    /** Restarts the wait, for when how long to wait has changed. */
+    function reschedule() {
       if (timer) clearTimeout(timer);
       timer = undefined;
       if (!cancelled) schedule();
@@ -175,7 +197,7 @@ export function useLiveSync(options: UseLiveSyncOptions): {
           await pull();
           if (!cancelled) schedule();
         },
-        socketUp ? FALLBACK_POLL_MS : DEGRADED_POLL_MS,
+        socketUp && failures === 0 ? FALLBACK_POLL_MS : DEGRADED_POLL_MS,
       );
     }
 
@@ -226,9 +248,16 @@ export function useLiveSync(options: UseLiveSyncOptions): {
     };
     const onFocus = () => void pull();
     const onOnline = () => void pull();
+    // The browser can be wrong about this, so a check follows: if the server
+    // still answers, the console recovers at once.
+    const onOffline = () => {
+      setUnreachable(true);
+      void pull();
+    };
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
 
     void pull();
     schedule();
@@ -240,9 +269,10 @@ export function useLiveSync(options: UseLiveSyncOptions): {
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       if (channel) void getBrowserClient()?.removeChannel(channel);
     };
   }, [auctionId]);
 
-  return { realtimeConnected, resync, syncing };
+  return { realtimeConnected, resync, syncing, unreachable };
 }

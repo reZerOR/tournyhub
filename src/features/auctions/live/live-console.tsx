@@ -151,7 +151,7 @@ export function LiveConsole({
   const [message, setMessage] = useState<null | string>(null);
   const [notice, setNotice] = useState<null | string>(null);
   const lastSyncedAt = useRef<number | null>(null);
-  const [connectionStale, setConnectionStale] = useState(false);
+  const [syncStale, setSyncStale] = useState(false);
   const [expiredFor, setExpiredFor] = useState<{
     deadline: string;
     presentationId: string;
@@ -223,21 +223,23 @@ export function LiveConsole({
     [accept],
   );
 
-  const { realtimeConnected, resync, syncing } = useLiveSync({
+  const { realtimeConnected, resync, syncing, unreachable } = useLiveSync({
     auctionId,
     revision: snapshot.revision,
     applyDelta,
     onSnapshot: accept,
     onClockOffset: setClockOffsetMs,
     onLost: () => {
-      setConnectionStale(true);
+      setSyncStale(true);
       setMessage("You no longer have access to this Auction.");
     },
     onSynced: () => {
       lastSyncedAt.current = Date.now();
-      setConnectionStale(false);
+      setSyncStale(false);
     },
   });
+  // A lost connection shows at once; mere silence has to outlast the window.
+  const connectionStale = syncStale || unreachable;
 
   // Read by the 1 s tick below without restarting it on every change.
   const syncingRef = useRef(syncing);
@@ -257,7 +259,7 @@ export function LiveConsole({
       const window = socketRef.current
         ? STALE_AFTER_MS
         : DEGRADED_STALE_AFTER_MS;
-      setConnectionStale(!syncingRef.current && silentFor > window);
+      setSyncStale(!syncingRef.current && silentFor > window);
     }, 1000);
     return () => clearInterval(tick);
   }, []);
