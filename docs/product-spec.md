@@ -31,7 +31,7 @@ The default setup order is:
 
 1. Enter the required Auction title and Game name, then choose Simple or Tiered Rules and Manual or Timed Close.
 2. Add Player Entries manually or import CSV or XLSX.
-3. Create Teams manually or use Calculate Teams. The calculator asks for minimum and maximum Roster sizes, presents every feasible Team count, and saves those values for the later Rules step.
+3. Create Teams manually or use Calculate Teams. The calculator starts from either side: minimum and maximum Roster sizes give every feasible Team count, and a Team count gives Roster sizes. Applying a result saves the Roster sizes for the later Rules step.
 4. Choose a Player Representative or invite an Outside Representative for each Team.
 5. Configure the shared Budget, Bid Increment, Roster Rules, Tiers, Tier limits, Starting Prices, and timer when applicable.
 6. Resolve every Readiness error and start the Auction.
@@ -55,6 +55,21 @@ An Auction supports up to 32 Teams, with 16 recommended for the free beta. Team 
 Calculate Teams uses Player count, preassigned Player Representatives, minimum and maximum Roster sizes, and available Tier constraints. It shows all feasible counts and a recommendation; the Organizer chooses. Generated Teams begin unnamed and without a representative.
 
 Invitations target one email, are single-use, and require the exact invited verified email. Issuing a newer invitation immediately invalidates older invitations for that Team. The Organizer may replace a representative while the Auction is Draft, Ready, or Paused.
+
+Starting from a Team count adds only the missing Teams and never removes one. An Organizer who asks for fewer Teams than exist must remove Teams first.
+
+## Suggested Rules
+
+During setup, TournyHub calculates Rules from the Players, Teams, and Tiers already present.
+
+- A Rule that was never set shows its suggestion. It is not saved until the Organizer saves the Rules.
+- A Rule the Organizer entered or saved never changes by itself. When it differs from the suggestion, the Organizer may take the suggestion for that field or for all fields.
+- The entered Starting Price sets the scale of the other suggestions. Under Simple Rules, an entered Budget does so when no Starting Price was entered.
+- Budget Style sets how far the suggested Budget exceeds the Starting Prices of a Team's equal share of the Players: Tight 2×, Balanced 3× (the default), or Open 5×.
+- Under Tiered Rules, the Budget and Tier limits wait until every available Player has a Tier. Taking a Tier's suggested limits saves them immediately, as other Tier edits do. A new Tier starts with a Starting Price that continues the ladder.
+- Suggestions pass the same Legal Completion check as Readiness. When the entered Rules cannot be completed, the Rules station explains why before the Organizer saves.
+
+Suggestions never apply to a Live or Paused Auction.
 
 ## Rule modes
 

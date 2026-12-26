@@ -111,7 +111,7 @@ export async function setupLiveAuction(
   );
 
   await openStation(organizerPage, "Rules");
-  await organizerPage.getByLabel("Budget").fill("100");
+  await organizerPage.getByLabel("Budget", { exact: true }).fill("100");
   await organizerPage.getByLabel("Bid Increment").fill("5");
   await organizerPage.getByLabel("Minimum Roster size").fill("2");
   await organizerPage.getByLabel("Maximum Roster size").fill("3");

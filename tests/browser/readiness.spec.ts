@@ -62,7 +62,7 @@ test("an Organizer resolves Readiness and starts a feasible Auction", async ({
     await assignPlayerRepresentative(page, "Blues", "Bob", secondRepEmail);
 
     await openStation(page, "Rules");
-    await page.getByLabel("Budget").fill("100");
+    await page.getByLabel("Budget", { exact: true }).fill("100");
     await page.getByLabel("Bid Increment").fill("5");
     await page.getByLabel("Minimum Roster size").fill("2");
     await page.getByLabel("Maximum Roster size").fill("3");

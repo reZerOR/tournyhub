@@ -50,6 +50,8 @@ export interface ReadinessTier {
 
 export interface ReadinessPlayer {
   startingPrice: number;
+  /** The Player's own Starting Price, before any default is applied. */
+  startingPriceOverride?: null | number;
   /** The Tier this Player belongs to, for Tiered Rules. */
   tierId?: null | string;
 }
@@ -81,7 +83,7 @@ function setupHref(auctionId: string, section: string): string {
  * share the Legal Completion engine. Both call this so they always agree.
  */
 export function tieredFeasibilityIssues(
-  input: ReadinessInput,
+  input: Pick<ReadinessInput, "players" | "teams">,
   tiers: readonly ReadinessTier[],
   rosterMin: number,
   rosterMax: number,

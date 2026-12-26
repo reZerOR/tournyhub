@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Check, Pencil, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 
 import { StationGroup, StationPlate } from "@/components/arena";
@@ -17,6 +18,11 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  suggestNextTierPrice,
+  type SuggestedTierLimits,
+  type TierLimitsSuggestion,
+} from "@/domain/rule-suggestions";
 import { isMustHaveTier } from "@/domain/tier";
 import {
   assignMultiplePlayerTiersAction,
@@ -68,6 +74,12 @@ function toDraft(tier: SerializedTier): TierDraft {
   };
 }
 
+function limitsText(limits: SuggestedTierLimits): string {
+  return limits.mustHave
+    ? `exactly ${limits.minPerTeam} per Team`
+    : `${limits.minPerTeam}–${limits.maxPerTeam} per Team`;
+}
+
 /*
   The ordered Tier fields are laid out with a mode toggle (Range vs Must-Have),
   name, starting price, and quota counts. Fully mobile-friendly.
@@ -77,11 +89,14 @@ function TierFields({
   idPrefix,
   nameLabel = "Tier name",
   onChange,
+  suggestedPrice,
 }: {
   draft: TierDraft;
   idPrefix: string;
   nameLabel?: string;
   onChange: (update: (previous: TierDraft) => TierDraft) => void;
+  /** A Starting Price that continues the ladder, for a new Tier. */
+  suggestedPrice?: number;
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3.5">
@@ -191,6 +206,12 @@ function TierFields({
             placeholder="e.g. 1000"
             value={draft.startingPrice}
           />
+          {suggestedPrice !== undefined &&
+          draft.startingPrice === String(suggestedPrice) ? (
+            <span className="font-mono text-xs text-muted-foreground">
+              suggested
+            </span>
+          ) : null}
         </Field>
         {draft.mode === "must-have" ? (
           <Field className="col-span-1">
@@ -258,14 +279,18 @@ function TierFields({
 export function TiersEditor({
   auctionId,
   assignments,
+  suggestion,
   teamCount = 0,
   tiers,
 }: {
   auctionId: string;
   assignments: SerializedTierAssignment[];
+  /** Re-read with the route, so it follows every save and assignment. */
+  suggestion: TierLimitsSuggestion;
   teamCount?: number;
   tiers: SerializedTier[];
 }) {
+  const router = useRouter();
   const [currentTiers, setCurrentTiers] = useState(tiers);
   const [currentAssignments, setCurrentAssignments] = useState(assignments);
   const [drafts, setDrafts] = useState<Record<string, TierDraft>>(() =>
@@ -285,6 +310,53 @@ export function TiersEditor({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<null | string>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+
+  const nextTierPrice = suggestNextTierPrice(
+    currentTiers.map((tier) => tier.startingPrice),
+  );
+
+  // Only the Tiers whose limits differ from their suggestion.
+  const newLimits = new Map(
+    (suggestion.status === "ready" ? suggestion.limits : [])
+      .filter((limits) =>
+        currentTiers.some(
+          (tier) =>
+            tier.id === limits.tierId &&
+            (tier.minPerTeam !== limits.minPerTeam ||
+              tier.maxPerTeam !== limits.maxPerTeam),
+        ),
+      )
+      .map((limits) => [limits.tierId, limits]),
+  );
+
+  function openAddModal() {
+    setNewTier({ ...EMPTY_TIER, startingPrice: String(nextTierPrice) });
+    setAddError(null);
+    setIsAddOpen(true);
+  }
+
+  /** Saves suggested limits one Tier at a time and stops at the first refusal. */
+  function takeLimits(chosen: SuggestedTierLimits[]) {
+    return run(async () => {
+      let saved = currentTiers;
+      for (const limits of chosen) {
+        const tier = saved.find((entry) => entry.id === limits.tierId);
+        if (!tier) continue;
+        const result = await updateTierAction(auctionId, tier.id, {
+          label: tier.label,
+          maxPerTeam: String(limits.maxPerTeam),
+          minPerTeam: String(limits.minPerTeam),
+          startingPrice: String(tier.startingPrice),
+        });
+        if (result.status === "error") {
+          applyTiers(saved);
+          return result;
+        }
+        saved = result.tiers;
+      }
+      return { status: "saved", tiers: saved };
+    });
+  }
 
   function applyTiers(next: SerializedTier[]) {
     setCurrentTiers(next);
@@ -396,6 +468,7 @@ export function TiersEditor({
         ),
       );
       setMessage(null);
+      router.refresh();
       return true;
     } else {
       setMessage(result.message ?? "Could not assign Tier.");
@@ -422,6 +495,7 @@ export function TiersEditor({
         ),
       );
       setMessage(null);
+      router.refresh();
       return true;
     } else {
       setMessage(result.message ?? "Could not assign Tiers.");
@@ -453,34 +527,36 @@ export function TiersEditor({
               {currentTiers.length}{" "}
               {currentTiers.length === 1 ? "tier" : "tiers"} configured
             </span>
-            <Button
-              onClick={() => {
-                setNewTier(EMPTY_TIER);
-                setAddError(null);
-                setIsAddOpen(true);
-              }}
-              size="sm"
-              type="button"
-            >
-              <Plus aria-hidden className="size-4" />
-              Add Tier
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {newLimits.size > 1 ? (
+                <Button
+                  disabled={pending}
+                  onClick={() => takeLimits([...newLimits.values()])}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Use all suggested limits
+                </Button>
+              ) : null}
+              <Button onClick={openAddModal} size="sm" type="button">
+                <Plus aria-hidden className="size-4" />
+                Add Tier
+              </Button>
+            </div>
           </div>
+          {currentTiers.length > 0 && suggestion.status === "unavailable" ? (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {suggestion.reason}
+            </p>
+          ) : null}
 
           {currentTiers.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border/80 p-8 text-center">
               <p className="text-sm text-muted-foreground">
                 No Tiers yet. Add your first tier to set up the ladder.
               </p>
-              <Button
-                onClick={() => {
-                  setNewTier(EMPTY_TIER);
-                  setAddError(null);
-                  setIsAddOpen(true);
-                }}
-                size="sm"
-                type="button"
-              >
+              <Button onClick={openAddModal} size="sm" type="button">
                 <Plus aria-hidden className="size-4" />
                 Add Tier
               </Button>
@@ -493,6 +569,7 @@ export function TiersEditor({
                   isMustHave && teamCount > 0
                     ? teamCount * tier.minPerTeam
                     : null;
+                const limits = newLimits.get(tier.id);
                 const tierAssignedCount = currentAssignments.filter(
                   (a) => a.tierId === tier.id,
                 ).length;
@@ -560,6 +637,26 @@ export function TiersEditor({
                               </>
                             )}
                           </div>
+                          {limits ? (
+                            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground tabular-nums">
+                              <Button
+                                disabled={pending}
+                                onClick={() => takeLimits([limits])}
+                                size="xs"
+                                type="button"
+                                variant="outline"
+                              >
+                                Use suggested {limitsText(limits)}
+                                <span className="sr-only">
+                                  {" "}
+                                  for {tier.label}
+                                </span>
+                              </Button>
+                              {limits.mustHave
+                                ? "closes this Tier to more Players"
+                                : null}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
 
@@ -639,6 +736,7 @@ export function TiersEditor({
                 idPrefix="new-tier"
                 nameLabel="Tier name"
                 onChange={(update) => setNewTier(update)}
+                suggestedPrice={nextTierPrice}
               />
               {addError && (
                 <Alert variant="destructive">

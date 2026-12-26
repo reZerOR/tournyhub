@@ -23,13 +23,16 @@ import {
 } from "@/features/auctions/setup/save-readout";
 import {
   applyCalculatedTeamsAction,
+  applyTeamCountAction,
   calculateTeamCountsAction,
   createTeamAction,
   deleteTeamAction,
   moveTeamAction,
   removeTeamLogoAction,
   setTeamLogoAction,
+  suggestRosterRangeAction,
   updateTeamAction,
+  type RosterRangeResult,
 } from "@/features/auctions/setup/team-actions";
 import { TeamColorInput } from "@/features/auctions/setup/team-color-input";
 import { TeamTable } from "@/features/auctions/setup/team-table";
@@ -71,6 +74,14 @@ export function TeamsEditor({
   const [counts, setCounts] = useState<null | TeamCountResult>(null);
   const [selectedCount, setSelectedCount] = useState<null | number>(null);
   const [calculatorError, setCalculatorError] = useState<null | string>(null);
+
+  // Calculator, starting from a Team count
+  const [wantedCount, setWantedCount] = useState("");
+  const [rosterRange, setRosterRange] = useState<null | Extract<
+    RosterRangeResult,
+    { status: "range" }
+  >>(null);
+  const [rosterRangeError, setRosterRangeError] = useState<null | string>(null);
 
   function reportSaved() {
     setErrorMessage(null);
@@ -235,6 +246,37 @@ export function TeamsEditor({
     }
   }
 
+  async function findRosterRange(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setRosterRangeError(null);
+    const result = await suggestRosterRangeAction(auctionId, wantedCount);
+    setPending(false);
+    if (result.status === "range") {
+      setRosterRange(result);
+    } else {
+      setRosterRange(null);
+      setRosterRangeError(result.message);
+    }
+  }
+
+  async function applyWantedCount(count: number) {
+    setPending(true);
+    setSaveState("saving");
+    setRosterRangeError(null);
+    const result = await applyTeamCountAction(auctionId, count);
+    setPending(false);
+    if (result.status === "saved") {
+      setTeams(result.teams);
+      setRosterRange(null);
+      reportSaved();
+    } else {
+      setRosterRangeError(result.message);
+      reportError(result.message);
+    }
+  }
+
+  const missingTeams = rosterRange ? rosterRange.teamCount - teams.length : 0;
   const unnamedCount = teams.filter((team) => team.name === null).length;
 
   return (
@@ -410,80 +452,144 @@ export function TeamsEditor({
 
       {/* Calculate Teams section */}
       <StationPlate label="Calculate Teams" variant="section">
-        <form className="flex flex-wrap items-end gap-3" onSubmit={calculate}>
-          <Field className="max-w-44">
-            <FieldLabel htmlFor="calc-roster-min">
-              Minimum Roster size
-            </FieldLabel>
-            <Input
-              className="font-mono tabular-nums"
-              id="calc-roster-min"
-              inputMode="numeric"
-              onChange={(event) => setMinRosterSize(event.target.value)}
-              value={minRosterSize}
-            />
-          </Field>
-          <Field className="max-w-44">
-            <FieldLabel htmlFor="calc-roster-max">
-              Maximum Roster size
-            </FieldLabel>
-            <Input
-              className="font-mono tabular-nums"
-              id="calc-roster-max"
-              inputMode="numeric"
-              onChange={(event) => setMaxRosterSize(event.target.value)}
-              value={maxRosterSize}
-            />
-          </Field>
-          <Button disabled={pending} type="submit" variant="secondary">
-            Calculate
-          </Button>
-        </form>
+        <StationGroup
+          hint="you choose how many Teams"
+          label="From a Team count"
+        >
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={findRosterRange}
+          >
+            <Field className="max-w-44">
+              <FieldLabel htmlFor="calc-team-count">Number of Teams</FieldLabel>
+              <Input
+                className="font-mono tabular-nums"
+                id="calc-team-count"
+                inputMode="numeric"
+                onChange={(event) => {
+                  setWantedCount(event.target.value);
+                  setRosterRange(null);
+                }}
+                value={wantedCount}
+              />
+            </Field>
+            <Button disabled={pending} type="submit" variant="secondary">
+              Suggest Roster sizes
+            </Button>
+          </form>
 
-        {calculatorError && <FieldError>{calculatorError}</FieldError>}
+          {rosterRangeError && <FieldError>{rosterRangeError}</FieldError>}
 
-        {counts &&
-          (counts.feasibleCounts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {counts.explanation}
-            </p>
-          ) : (
+          {rosterRange && (
             <>
               <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                Feasible Team counts: {counts.feasibleCounts.join(", ")}.
-                Recommended: {counts.recommendation}.
+                {rosterRange.range.min === rosterRange.range.max
+                  ? rosterRange.range.max
+                  : `${rosterRange.range.min}–${rosterRange.range.max}`}{" "}
+                Players per Team for{" "}
+                {rosterRange.playerCount.toLocaleString("en-US")} Players.
               </p>
-              <div
-                aria-label="Feasible Team counts"
-                className="flex flex-wrap gap-2"
-                role="group"
-              >
-                {counts.feasibleCounts.map((count) => (
+              {missingTeams < 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Remove {-missingTeams} of the {teams.length} current Teams to
+                  use {rosterRange.teamCount}.
+                </p>
+              ) : (
+                <div>
                   <Button
-                    aria-pressed={selectedCount === count}
-                    key={count}
-                    onClick={() => setSelectedCount(count)}
+                    disabled={pending}
+                    onClick={() => applyWantedCount(rosterRange.teamCount)}
                     type="button"
-                    variant={selectedCount === count ? "default" : "outline"}
                   >
-                    {count} Teams
-                    {counts.recommendation === count ? " (recommended)" : ""}
+                    {missingTeams === 0
+                      ? "Save Roster sizes"
+                      : `Add ${missingTeams} unnamed Team${missingTeams === 1 ? "" : "s"} and save Roster sizes`}
                   </Button>
-                ))}
-              </div>
-              <div>
-                <Button
-                  disabled={pending || selectedCount === null}
-                  onClick={() =>
-                    selectedCount !== null && applyCount(selectedCount)
-                  }
-                  type="button"
-                >
-                  Create {selectedCount ?? 0} unnamed Teams
-                </Button>
-              </div>
+                </div>
+              )}
             </>
-          ))}
+          )}
+        </StationGroup>
+
+        <StationGroup
+          hint="you choose the Roster sizes"
+          label="From Roster sizes"
+        >
+          <form className="flex flex-wrap items-end gap-3" onSubmit={calculate}>
+            <Field className="max-w-44">
+              <FieldLabel htmlFor="calc-roster-min">
+                Minimum Roster size
+              </FieldLabel>
+              <Input
+                className="font-mono tabular-nums"
+                id="calc-roster-min"
+                inputMode="numeric"
+                onChange={(event) => setMinRosterSize(event.target.value)}
+                value={minRosterSize}
+              />
+            </Field>
+            <Field className="max-w-44">
+              <FieldLabel htmlFor="calc-roster-max">
+                Maximum Roster size
+              </FieldLabel>
+              <Input
+                className="font-mono tabular-nums"
+                id="calc-roster-max"
+                inputMode="numeric"
+                onChange={(event) => setMaxRosterSize(event.target.value)}
+                value={maxRosterSize}
+              />
+            </Field>
+            <Button disabled={pending} type="submit" variant="secondary">
+              Calculate
+            </Button>
+          </form>
+
+          {calculatorError && <FieldError>{calculatorError}</FieldError>}
+
+          {counts &&
+            (counts.feasibleCounts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {counts.explanation}
+              </p>
+            ) : (
+              <>
+                <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                  Feasible Team counts: {counts.feasibleCounts.join(", ")}.
+                  Recommended: {counts.recommendation}.
+                </p>
+                <div
+                  aria-label="Feasible Team counts"
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                >
+                  {counts.feasibleCounts.map((count) => (
+                    <Button
+                      aria-pressed={selectedCount === count}
+                      key={count}
+                      onClick={() => setSelectedCount(count)}
+                      type="button"
+                      variant={selectedCount === count ? "default" : "outline"}
+                    >
+                      {count} Teams
+                      {counts.recommendation === count ? " (recommended)" : ""}
+                    </Button>
+                  ))}
+                </div>
+                <div>
+                  <Button
+                    disabled={pending || selectedCount === null}
+                    onClick={() =>
+                      selectedCount !== null && applyCount(selectedCount)
+                    }
+                    type="button"
+                  >
+                    Create {selectedCount ?? 0} unnamed Teams
+                  </Button>
+                </div>
+              </>
+            ))}
+        </StationGroup>
       </StationPlate>
     </div>
   );
