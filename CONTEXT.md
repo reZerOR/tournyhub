@@ -97,6 +97,14 @@ _Avoid_: Currency, coin, money
 **Simple Rules**:
 An Auction rule mode with a shared starting Budget, minimum and maximum Roster sizes, and an Auction-wide default Starting Price that individual Players may override.
 
+**Suggested Rules**:
+Roster sizes, Budget, Starting Price, Bid Increment, and Tier limits that TournyHub calculates from an Auction's Players and Teams during setup. The Organizer may take, change, or ignore each one.
+_Avoid_: Automatic rules, default rules
+
+**Budget Style**:
+The Organizer's choice of how far a suggested Budget exceeds the Starting Prices of a Team's equal share of the Players: Tight, Balanced, or Open. It shapes a suggestion and is not itself a Rule.
+_Avoid_: Budget mode, difficulty
+
 **Tiered Rules**:
 An Auction rule mode that adds custom Player Tiers, tier-specific starting prices, and tier-specific roster constraints.
 

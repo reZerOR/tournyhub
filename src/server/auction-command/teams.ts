@@ -8,6 +8,10 @@ import {
   type TeamCountResult,
 } from "@/domain/team-calculator";
 import {
+  rosterRangeBlocker,
+  suggestRosterRange,
+} from "@/domain/rule-suggestions";
+import {
   createTeamInputSchema,
   normalizeTeamName,
   TEAM_LIMITS,
@@ -363,6 +367,88 @@ export async function removeTeamLogo(
   }
 }
 
+async function insertUnnamedTeams(
+  client: PoolClient,
+  auctionId: string,
+  count: number,
+): Promise<void> {
+  const startingPosition = await nextTeamPosition(client, auctionId);
+  for (let index = 0; index < count; index += 1) {
+    await client.query(
+      `insert into "team" ("auction_id", "position") values ($1, $2)`,
+      [auctionId, startingPosition + index],
+    );
+  }
+}
+
+async function saveRosterRange(
+  client: PoolClient,
+  auctionId: string,
+  range: { max: number; min: number },
+): Promise<void> {
+  await client.query(
+    `insert into "auction_rule_set" ("auction_id", "roster_min", "roster_max")
+     values ($1, $2, $3)
+     on conflict ("auction_id") do update
+       set "roster_min" = excluded."roster_min",
+           "roster_max" = excluded."roster_max",
+           "updated_at" = now()`,
+    [auctionId, range.min, range.max],
+  );
+}
+
+/**
+ * Brings the Auction up to a chosen Team count with unnamed Teams and saves the
+ * Roster sizes that count needs. It never removes a Team. Returns null when the
+ * Auction is not editable by this Organizer.
+ */
+export async function applyTeamCount(
+  pool: Pool,
+  organizerId: string,
+  auctionId: string,
+  teamCount: number,
+): Promise<null | Team[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    if (!(await lockEditableAuction(client, organizerId, auctionId))) {
+      await client.query("rollback");
+      return null;
+    }
+
+    const counts = await client.query<{ players: number; teams: number }>(
+      `select (select count(*)::int from "player_entry"
+                where "auction_id" = $1) as players,
+              (select count(*)::int from "team"
+                where "auction_id" = $1) as teams`,
+      [auctionId],
+    );
+    const { players, teams } = counts.rows[0]!;
+    const blocker = rosterRangeBlocker(players, teamCount);
+    if (blocker) throw new TeamSetupError(blocker);
+    if (teams > teamCount) {
+      throw new TeamSetupError(
+        `This Auction already has ${teams} Teams. Remove ${teams - teamCount} to use ${teamCount}.`,
+      );
+    }
+
+    await insertUnnamedTeams(client, auctionId, teamCount - teams);
+    await saveRosterRange(
+      client,
+      auctionId,
+      suggestRosterRange(players, teamCount),
+    );
+    await markAuctionDraft(client, auctionId);
+    await client.query("commit");
+    return getTeamsForOrganizer(pool, organizerId, auctionId);
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export interface AppliedTeams {
   result: TeamCountResult;
   teams: Team[];
@@ -409,22 +495,11 @@ export async function applyCalculatedTeams(
       );
     }
 
-    const startingPosition = await nextTeamPosition(client, auctionId);
-    for (let index = 0; index < count; index += 1) {
-      await client.query(
-        `insert into "team" ("auction_id", "position") values ($1, $2)`,
-        [auctionId, startingPosition + index],
-      );
-    }
-    await client.query(
-      `insert into "auction_rule_set" ("auction_id", "roster_min", "roster_max")
-       values ($1, $2, $3)
-       on conflict ("auction_id") do update
-         set "roster_min" = excluded."roster_min",
-             "roster_max" = excluded."roster_max",
-             "updated_at" = now()`,
-      [auctionId, basis.minRosterSize, basis.maxRosterSize],
-    );
+    await insertUnnamedTeams(client, auctionId, count);
+    await saveRosterRange(client, auctionId, {
+      max: basis.maxRosterSize,
+      min: basis.minRosterSize,
+    });
     await markAuctionDraft(client, auctionId);
     await client.query("commit");
 

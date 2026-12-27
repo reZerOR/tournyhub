@@ -44,6 +44,7 @@ interface AuctionRow {
   revision: number;
   rules_mode: RulesMode;
   status: string;
+  title: string;
 }
 
 interface PresentationRow {
@@ -152,6 +153,7 @@ export type LiveAccess = null | {
   role: "organizer" | "representative";
   snapshot: LiveSnapshot;
   teamId: null | string;
+  title: string;
 };
 
 /**
@@ -166,7 +168,7 @@ export async function getLiveSnapshot(
 ): Promise<LiveAccess> {
   const auctionResult = await db.query<AuctionRow>(
     `select "organizer_id", "status", "revision", "rules_mode", "close_mode",
-            "active_tier_id"
+            "active_tier_id", "title"
        from "auction" where "id" = $1 and "hidden_at" is null`,
     [auctionId],
   );
@@ -214,12 +216,13 @@ export async function getLiveSnapshot(
       db.query<{
         bid_increment: null | number;
         budget: null | number;
+        default_starting_price: null | number;
         roster_max: null | number;
         roster_min: null | number;
         timed_close_seconds: number;
       }>(
         `select "budget", "roster_min", "roster_max", "bid_increment",
-              "timed_close_seconds"
+              "timed_close_seconds", "default_starting_price"
          from "auction_rule_set" where "auction_id" = $1`,
         [auctionId],
       ),
@@ -511,6 +514,11 @@ export async function getLiveSnapshot(
       players,
       representatives,
       revision: auction.revision,
+      rules: {
+        bidIncrement,
+        defaultStartingPrice: ruleSet?.default_starting_price ?? 0,
+        minRoster: rosterMin,
+      },
       rulesMode: auction.rules_mode,
       serverTime: timeResult.rows[0]!.now.toISOString(),
       teams,
@@ -526,6 +534,7 @@ export async function getLiveSnapshot(
       rejections,
     },
     teamId: role.teamId,
+    title: auction.title,
   };
 }
 

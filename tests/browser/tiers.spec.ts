@@ -59,7 +59,7 @@ test("Tiered Rules replace the default Starting Price with per-Tier prices", asy
   // Tiered Rules share the Budget, Bid Increment, and Roster limits only.
   await expect(page.getByLabel("Default Starting Price")).toHaveCount(0);
 
-  await page.getByLabel("Budget").fill("100");
+  await page.getByLabel("Budget", { exact: true }).fill("100");
   await page.getByLabel("Bid Increment").fill("5");
   await page.getByLabel("Minimum Roster size").fill("3");
   await page.getByLabel("Maximum Roster size").fill("4");

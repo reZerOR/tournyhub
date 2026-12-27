@@ -26,6 +26,7 @@ export default async function LiveAuctionPage({
         initialSnapshot={access.snapshot}
         initialSoundEnabled={session.user.soundEnabled === true}
         role={access.role}
+        title={access.title}
       />
     </div>
   );

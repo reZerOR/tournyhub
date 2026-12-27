@@ -37,6 +37,24 @@ function readServerClock(): null {
   return null;
 }
 
+/**
+ * Seconds left before a database deadline, or null when none runs or the page
+ * is still hydrating. It only displays time; it never decides an outcome.
+ */
+export function useRemainingSeconds(
+  deadline: null | string,
+  clockOffsetMs: number,
+): null | number {
+  const now = useSyncExternalStore<null | number>(
+    deadline ? subscribeToClock : subscribeToNothing,
+    readClock,
+    readServerClock,
+  );
+  return deadline && now !== null
+    ? Math.max(0, (Date.parse(deadline) - (now - clockOffsetMs)) / 1000)
+    : null;
+}
+
 export const LiveCountdown = memo(function LiveCountdown({
   closeDeadline,
   clockOffsetMs,
@@ -48,15 +66,7 @@ export const LiveCountdown = memo(function LiveCountdown({
 }: LiveCountdownProps) {
   const notifiedDeadline = useRef<string | null>(null);
   const deadline = warningDeadline ?? closeDeadline;
-  const now = useSyncExternalStore<null | number>(
-    deadline ? subscribeToClock : subscribeToNothing,
-    readClock,
-    readServerClock,
-  );
-  const remaining =
-    deadline && now !== null
-      ? Math.max(0, (Date.parse(deadline) - (now - clockOffsetMs)) / 1000)
-      : null;
+  const remaining = useRemainingSeconds(deadline, clockOffsetMs);
 
   useEffect(() => {
     if (remaining === null || remaining > 0 || !deadline || !onExpired) return;

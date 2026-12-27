@@ -5,7 +5,9 @@ import { StationPlate } from "@/components/arena";
 import { requireEditableAuction } from "@/features/auctions/setup/data";
 import { loadTiersBoardAction } from "@/features/auctions/setup/tier-actions";
 import { TiersEditor } from "@/features/auctions/setup/tiers-editor";
+import { getTierLimitsForOrganizer } from "@/server/auction-query/rule-suggestions";
 import { getCurrentSession } from "@/server/auth/session";
+import { getPool } from "@/server/database/pool";
 
 export default async function TiersSetupPage({
   params,
@@ -33,13 +35,17 @@ export default async function TiersSetupPage({
     );
   }
 
-  const board = await loadTiersBoardAction(id);
-  if (!board) notFound();
+  const [board, suggestion] = await Promise.all([
+    loadTiersBoardAction(id),
+    getTierLimitsForOrganizer(getPool(), session.user.id, id),
+  ]);
+  if (!board || !suggestion) notFound();
 
   return (
     <TiersEditor
       assignments={board.assignments}
       auctionId={id}
+      suggestion={suggestion}
       teamCount={board.teamCount}
       tiers={board.tiers}
     />

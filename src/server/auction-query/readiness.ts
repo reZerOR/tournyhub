@@ -112,6 +112,7 @@ export async function loadReadinessInput(
             ? (tierStartingPrice.get(entry.tier_id) ?? null)
             : null,
       }),
+      startingPriceOverride: entry.starting_price_override,
       tierId: entry.tier_id,
     }));
 

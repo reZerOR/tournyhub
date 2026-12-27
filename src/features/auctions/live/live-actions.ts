@@ -57,6 +57,8 @@ export interface LiveActionPayload {
   /** The committed change, sent instead of a snapshot when it is sufficient. */
   delta?: LiveDeltaEvent;
   outcome: LiveOutcomeView;
+  /** The command was decided, but its fresh state could not be read. */
+  resync?: true;
   snapshot: LiveSnapshot | null;
 }
 
@@ -77,7 +79,13 @@ function viewOutcome(
   return { status: "unauthorized" };
 }
 
-/** Notifies participants and returns the caller's fresh snapshot. */
+/**
+ * Notifies participants and returns the caller's fresh snapshot.
+ *
+ * The command is already decided here. Failing now would tell the Organizer
+ * that a committed Sale never happened, so a snapshot that cannot be read only
+ * asks the console to fetch it again.
+ */
 async function settle(
   auctionId: string,
   userId: string,
@@ -85,13 +93,20 @@ async function settle(
   notice?: string,
 ): Promise<LiveActionPayload> {
   const pool = getPool();
-  const [, access] = await Promise.all([
+  const [, read] = await Promise.all([
     notifyRevision(pool, auctionId),
-    getLiveSnapshot(pool, userId, auctionId),
+    getLiveSnapshot(pool, userId, auctionId).then(
+      (access) => ({ access, failed: false }),
+      (error: unknown) => {
+        console.error("Snapshot after a live command failed", error);
+        return { access: null, failed: true };
+      },
+    ),
   ]);
   return {
     outcome: viewOutcome(outcome, notice),
-    snapshot: access?.snapshot ?? null,
+    ...(read.failed ? { resync: true as const } : {}),
+    snapshot: read.access?.snapshot ?? null,
   };
 }
 

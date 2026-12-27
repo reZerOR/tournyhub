@@ -1,614 +1,660 @@
 "use client";
 
-import { memo, useState } from "react";
-import {
-  AlertOctagon,
-  ChevronDown,
-  ChevronUp,
-  HelpCircle,
-  Layers,
-  RotateCcw,
-  ShoppingCart,
-  Wrench,
-} from "lucide-react";
+import { memo, useId, useState } from "react";
+import { Check, CircleX, Gavel, Lock, Undo2 } from "lucide-react";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type {
-  LiveActivePlayer,
-  LiveBidRejection,
-  LiveSale,
-  LiveStatus,
-  LiveTeamPublicState,
-  LiveTierProgress,
-  LiveUnsoldRound,
-  RulesMode,
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  BID_REJECTION_MESSAGES,
+  CORRECTION_REASON_MAX,
+  type LiveBidRejection,
+  type LiveSale,
+  type LiveSnapshot,
+  type LiveTeamPublicState,
 } from "@/domain/live";
 import { LIVE_SHORTCUTS } from "@/features/auctions/live/live-feedback";
+import {
+  Credits,
+  LiveModule,
+  LiveModuleHead,
+  TeamTag,
+  teamLabel,
+} from "./live-parts";
+import { formatCredits, formatTime } from "./live-theme";
 
+export interface DirectSaleInput {
+  amount: number;
+  playerEntryId: string;
+  reason: string;
+  teamId: string;
+}
+
+/** Each command resolves to whether the server accepted it. */
 interface LiveOrganizerToolsProps {
-  activePlayer: LiveActivePlayer | null;
-  activeTierId: string | null;
-  correctionReason: string;
-  currentBid: null | { amount: number; teamId: string };
-  deficientTeamIds: string[];
-  directSaleAmount: number;
-  directSalePlayerId: string;
-  directSaleTeamId: string;
-  eligiblePlayersForDirectSale: Array<{
+  eligiblePlayers: {
     displayName: string;
     id: string;
     startingPrice: number;
-    tierId: null | string;
-  }>;
-  lifecycle: LiveStatus;
-  nextTierId: string | null;
-  onActivateTier: (tierId: string) => void;
-  onCancelHighestBid: () => void;
-  onCloseUnsoldPool: () => void;
-  onCompleteAuction: () => void;
-  onCorrectionReasonChange: (reason: string) => void;
-  onDirectSale: () => void;
-  onDirectSaleAmountChange: (amount: number) => void;
-  onDirectSalePlayerChange: (playerEntryId: string) => void;
-  onDirectSaleTeamChange: (teamId: string) => void;
-  onRequestMatching: () => void;
-  onReverseSale: (saleId: string) => void;
-  onSaleIdToReverseChange: (saleId: string) => void;
-  onStartUnsoldRound: () => void;
-  openSales: LiveSale[];
+  }[];
+  onCancelHighestBid: (reason: string) => Promise<boolean>;
+  onDirectSale: (input: DirectSaleInput) => Promise<boolean>;
+  onReverseSale: (saleId: string, reason: string) => Promise<boolean>;
   pending: boolean;
-  rejections: LiveBidRejection[];
-  revision: number;
-  rulesMode: RulesMode;
-  saleIdToReverse: string;
-  teams: LiveTeamPublicState[];
-  tiers: LiveTierProgress[];
-  unsoldPoolCount: number;
-  unsoldRound: LiveUnsoldRound | null;
+  snapshot: LiveSnapshot;
 }
 
-export const LiveOrganizerTools = memo(function LiveOrganizerTools({
-  activePlayer,
-  activeTierId,
-  correctionReason,
-  currentBid,
-  deficientTeamIds,
-  directSaleAmount,
-  directSalePlayerId,
-  directSaleTeamId,
-  eligiblePlayersForDirectSale,
-  lifecycle,
-  nextTierId,
+export function LiveTierSteps({
   onActivateTier,
-  onCancelHighestBid,
   onCloseUnsoldPool,
   onCompleteAuction,
-  onCorrectionReasonChange,
-  onDirectSale,
-  onDirectSaleAmountChange,
-  onDirectSalePlayerChange,
-  onDirectSaleTeamChange,
   onRequestMatching,
-  onReverseSale,
-  onSaleIdToReverseChange,
   onStartUnsoldRound,
-  openSales,
   pending,
-  rejections,
-  rulesMode,
-  saleIdToReverse,
-  teams,
-  tiers,
-  unsoldPoolCount,
-  unsoldRound,
-}: LiveOrganizerToolsProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<
-    "tiers" | "corrections" | "direct-sale" | "rejections" | "shortcuts"
-  >("tiers");
-
+  snapshot,
+}: {
+  onActivateTier: (tierId: string) => void;
+  onCloseUnsoldPool: () => void;
+  onCompleteAuction: () => void;
+  onRequestMatching: () => void;
+  onStartUnsoldRound: () => void;
+  pending: boolean;
+  snapshot: LiveSnapshot;
+}) {
+  const { nextTierId, tiers, unsoldPoolCount, unsoldRound } = snapshot;
+  const paused = snapshot.lifecycle === "paused";
+  const busy = pending || !!snapshot.activePlayer;
   return (
-    <div className="overflow-hidden rounded-[14px] bg-card shadow-module">
-      {/* Drawer Toggle Header */}
-      <button
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/20 sm:px-6"
-        onClick={() => setIsOpen(!isOpen)}
-        type="button"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Wrench className="size-4" />
-          </div>
-          <span className="font-display text-sm font-bold text-foreground">
-            Organizer Administration & Controls
-          </span>
-          <span className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-xs text-muted-foreground">
-            Tiers, Rounds & Corrections
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <span>{isOpen ? "Hide Toolkit" : "Expand Toolkit"}</span>
-          {isOpen ? (
-            <ChevronUp className="size-4" />
-          ) : (
-            <ChevronDown className="size-4" />
-          )}
-        </div>
-      </button>
-
-      {/* Expandable Content */}
-      {isOpen && (
-        <div className="flex flex-col gap-5 border-t border-border/60 p-4 sm:p-6">
-          {/* Tab Selection */}
-          <div className="flex flex-wrap items-center gap-0.5 rounded-[10px] bg-muted p-1">
-            {rulesMode === "tiered" && (
-              <button
-                className={cn(
-                  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
-                  activeTab === "tiers"
-                    ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setActiveTab("tiers")}
-                type="button"
-              >
-                <Layers className="size-3.5" />
-                <span>Tiers & Rounds</span>
-              </button>
-            )}
-
-            {lifecycle === "paused" && (
-              <button
-                className={cn(
-                  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
-                  activeTab === "corrections"
-                    ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setActiveTab("corrections")}
-                type="button"
-              >
-                <RotateCcw className="size-3.5" />
-                <span>Corrections & Reversals</span>
-              </button>
-            )}
-
-            {lifecycle === "paused" && (
-              <button
-                className={cn(
-                  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
-                  activeTab === "direct-sale"
-                    ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setActiveTab("direct-sale")}
-                type="button"
-              >
-                <ShoppingCart className="size-3.5" />
-                <span>Direct Sale</span>
-              </button>
-            )}
-
-            <button
-              className={cn(
-                "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
-                activeTab === "rejections"
-                  ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setActiveTab("rejections")}
-              type="button"
+    <LiveModule>
+      <LiveModuleHead
+        title={tiers.length > 0 ? "Tiers and Unsold Rounds" : "Unsold Rounds"}
+      />
+      <ol className="flex flex-col divide-y divide-border border-t px-4">
+        {tiers.map((tier, index) => {
+          const left = Math.max(0, tier.biddableCount - tier.offeredCount);
+          const canOpen = tier.id === nextTierId && !tier.isActive;
+          return (
+            <li
+              className="flex min-h-14 items-center gap-3 py-2.5"
+              key={tier.id}
             >
-              <AlertOctagon className="size-3.5" />
-              <span>Rejected Bids ({rejections.length})</span>
-            </button>
-
-            <button
-              className={cn(
-                "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors",
-                activeTab === "shortcuts"
-                  ? "bg-key text-foreground shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.14)]"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setActiveTab("shortcuts")}
-              type="button"
-            >
-              <HelpCircle className="size-3.5" />
-              <span>Shortcuts</span>
-            </button>
-
-            {lifecycle === "paused" && (
-              <Button
-                className="ml-auto"
-                disabled={pending || !!activePlayer || unsoldPoolCount > 0}
-                onClick={onCompleteAuction}
-                size="sm"
-                type="button"
-                variant="destructive"
+              <span
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-lg",
+                  tier.isActive
+                    ? "bg-warning text-warning-foreground"
+                    : tier.complete
+                      ? "bg-foreground text-background"
+                      : "bg-foreground/8 text-muted-foreground",
+                )}
               >
-                Complete Auction Permanently
-              </Button>
-            )}
-          </div>
-
-          {/* Tiers & Unsold Rounds Tab */}
-          {activeTab === "tiers" && rulesMode === "tiered" && (
-            <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-                {tiers.map((tier) => (
+                {tier.complete ? (
+                  <Check aria-hidden className="size-4" />
+                ) : tier.isActive ? (
+                  <Gavel aria-hidden className="size-3.5" />
+                ) : (
+                  <Lock aria-hidden className="size-3.5" />
+                )}
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex flex-wrap justify-between gap-x-3">
+                  <span className="font-medium">{tier.label}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {tier.complete
+                      ? "Every Player offered"
+                      : tier.isActive
+                        ? `${left} to go`
+                        : canOpen
+                          ? "Ready to open"
+                          : `Opens after ${tiers[index - 1]?.label ?? "the Active Tier"}`}
+                  </span>
+                </span>
+                {tier.isActive && (
                   <div
-                    className={cn(
-                      "flex flex-col gap-1.5 rounded-xl border p-3 transition-colors",
-                      tier.isActive
-                        ? "border-neon/40 bg-neon/10"
-                        : tier.complete
-                          ? "border-border/40 bg-muted/20 opacity-70"
-                          : "border-border/60 bg-muted/30",
-                    )}
-                    key={tier.id}
+                    aria-hidden
+                    className="h-1.5 overflow-hidden rounded-full bg-foreground/12"
                   >
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span
-                        className={
-                          tier.isActive ? "text-neon" : "text-foreground"
-                        }
-                      >
-                        {tier.label} {tier.isActive && "(Active)"}
-                      </span>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {tier.offeredCount}/{tier.biddableCount}
-                      </span>
-                    </div>
-
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
-                      <div
-                        className={cn(
-                          "h-full rounded-full",
-                          tier.complete
-                            ? "bg-success"
-                            : tier.isActive
-                              ? "bg-neon"
-                              : "bg-muted-foreground",
-                        )}
-                        style={{
-                          width: `${tier.biddableCount > 0 ? (tier.offeredCount / tier.biddableCount) * 100 : 0}%`,
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>Starting: {tier.startingPrice} cr</span>
-                      <span>{tier.complete ? "Complete" : "In Progress"}</span>
-                    </div>
+                    <div
+                      className="h-full origin-left bg-foreground transition-transform duration-200 ease-key"
+                      style={{
+                        transform: `scaleX(${tier.biddableCount ? tier.offeredCount / tier.biddableCount : 1})`,
+                      }}
+                    />
                   </div>
-                ))}
+                )}
               </div>
-
-              {/* Action Buttons for Tiers & Rounds */}
-              <div className="flex flex-wrap gap-3 pt-2">
+              {canOpen && (
                 <Button
-                  disabled={
-                    pending ||
-                    !nextTierId ||
-                    nextTierId === activeTierId ||
-                    !!activePlayer
-                  }
-                  onClick={() => nextTierId && onActivateTier(nextTierId)}
-                  size="sm"
+                  disabled={busy || paused}
+                  onClick={() => onActivateTier(tier.id)}
                   type="button"
                 >
-                  Activate Next Tier
+                  Activate {tier.label}
                 </Button>
-
+              )}
+            </li>
+          );
+        })}
+        <li className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
+          <span className="flex flex-col">
+            <span className="font-medium">Unsold Pool</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {unsoldRound
+                ? `Round ${unsoldRound.sequence}: ${unsoldRound.offeredCount} offered, ${unsoldRound.eligibleCount} still unsold`
+                : unsoldPoolCount === 1
+                  ? "1 Player"
+                  : `${unsoldPoolCount} Players`}
+            </span>
+          </span>
+          <span className="flex flex-wrap gap-2">
+            {unsoldRound ? (
+              <>
+                {snapshot.deficientTeamIds.length > 0 && (
+                  <Button
+                    disabled={busy}
+                    onClick={onRequestMatching}
+                    type="button"
+                    variant="outline"
+                  >
+                    Request constrained matching
+                  </Button>
+                )}
                 <Button
-                  disabled={pending || !!unsoldRound || !!activePlayer}
-                  onClick={onStartUnsoldRound}
-                  size="sm"
-                  type="button"
-                  variant="secondary"
-                >
-                  Start Unsold Round
-                </Button>
-
-                <Button
-                  disabled={pending || !unsoldRound || !!activePlayer}
+                  disabled={busy}
                   onClick={onCloseUnsoldPool}
-                  size="sm"
                   type="button"
                   variant="outline"
                 >
                   Close Unsold Pool
                 </Button>
+              </>
+            ) : (
+              <Button
+                disabled={busy || paused || unsoldPoolCount === 0}
+                onClick={onStartUnsoldRound}
+                type="button"
+                variant="outline"
+              >
+                Start Unsold Round
+              </Button>
+            )}
+          </span>
+        </li>
+        <li className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5">
+          <span className="flex flex-col">
+            <span className="font-medium">Finish</span>
+            <span className="text-xs text-muted-foreground">
+              {!paused
+                ? "Pause the Auction first"
+                : unsoldPoolCount > 0
+                  ? "Resolve the Unsold Pool first"
+                  : snapshot.activePlayer
+                    ? "Finish the Active Player first"
+                    : "This cannot be undone"}
+            </span>
+          </span>
+          <Button
+            disabled={busy || !paused || unsoldPoolCount > 0}
+            onClick={onCompleteAuction}
+            type="button"
+            variant="destructive"
+          >
+            Complete Auction permanently
+          </Button>
+        </li>
+      </ol>
+    </LiveModule>
+  );
+}
 
-                <Button
-                  disabled={
-                    pending ||
-                    !unsoldRound ||
-                    !!activePlayer ||
-                    deficientTeamIds.length === 0
-                  }
-                  onClick={onRequestMatching}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  Request Constrained Matching
-                </Button>
-              </div>
+/** The inline "why" step that every correction needs for its Audit Entry. */
+function ReasonForm({
+  action,
+  keep,
+  onKeep,
+  onSubmit,
+  pending,
+  question,
+}: {
+  action: string;
+  keep: string;
+  onKeep: () => void;
+  onSubmit: (reason: string) => void;
+  pending: boolean;
+  question: string;
+}) {
+  const id = useId();
+  const [reason, setReason] = useState("");
+  return (
+    <form
+      className="flex flex-col gap-2 py-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (reason.trim()) onSubmit(reason);
+      }}
+    >
+      <label className="font-medium" htmlFor={id}>
+        {question}
+      </label>
+      <Input
+        autoFocus
+        id={id}
+        maxLength={CORRECTION_REASON_MAX}
+        onChange={(event) => setReason(event.target.value)}
+        value={reason}
+      />
+      <div className="flex justify-end gap-2">
+        <Button onClick={onKeep} type="button" variant="ghost">
+          {keep}
+        </Button>
+        <Button
+          disabled={pending || !reason.trim()}
+          type="submit"
+          variant="destructive"
+        >
+          {action}
+        </Button>
+      </div>
+    </form>
+  );
+}
 
-              {unsoldRound && (
-                <p className="text-xs text-muted-foreground">
-                  Unsold Round {unsoldRound.sequence}:{" "}
-                  {unsoldRound.eligibleCount} eligible,{" "}
-                  {unsoldRound.offeredCount} offered.
-                </p>
+function Corrections({
+  onCancelHighestBid,
+  onReverseSale,
+  pending,
+  snapshot,
+}: Pick<
+  LiveOrganizerToolsProps,
+  "onCancelHighestBid" | "onReverseSale" | "pending" | "snapshot"
+>) {
+  /** "bid", or the id of the Sale whose row is asking for a reason. */
+  const [asking, setAsking] = useState<null | string>(null);
+  const paused = snapshot.lifecycle === "paused";
+  const teamsById = new Map(snapshot.teams.map((team) => [team.id, team]));
+  const leader = snapshot.currentBid
+    ? teamsById.get(snapshot.currentBid.teamId)
+    : undefined;
+  const sales = [...snapshot.openSales].reverse();
+  const keep = () => setAsking(null);
+  // A refused correction keeps the reason on screen for another try.
+  const done = (accepted: boolean) => accepted && setAsking(null);
+
+  const saleRow = (sale: LiveSale) => {
+    const team = teamsById.get(sale.teamId);
+    if (paused && asking === sale.saleId)
+      return (
+        <TableRow className="bg-white/60" key={sale.saleId}>
+          <TableCell className="whitespace-normal" colSpan={3}>
+            <ReasonForm
+              action="Reverse Sale"
+              keep="Keep Sale"
+              onKeep={keep}
+              onSubmit={(reason) =>
+                void onReverseSale(sale.saleId, reason).then(done)
+              }
+              pending={pending}
+              question={`Why reverse ${sale.playerDisplayName}?`}
+            />
+          </TableCell>
+        </TableRow>
+      );
+    return (
+      <TableRow key={sale.saleId}>
+        <TableCell className="w-full max-w-0 min-w-32">
+          <span className="flex flex-col py-0.5 leading-tight">
+            <span className="truncate font-medium">
+              {sale.playerDisplayName}
+            </span>
+            <span className="flex min-w-0 items-center gap-1.5 text-xs">
+              {team && <TeamTag team={team} />}
+              {sale.source !== "bid" && (
+                <span className="text-muted-foreground">
+                  {sale.source === "forced" ? "Forced" : "Direct"}
+                </span>
               )}
-            </div>
-          )}
+            </span>
+          </span>
+        </TableCell>
+        <TableCell className="text-right">
+          <Credits value={sale.amount} />
+        </TableCell>
+        <TableCell className="w-0">
+          <Button
+            aria-label={`Reverse ${sale.playerDisplayName}`}
+            disabled={!paused || pending}
+            onClick={() => setAsking(sale.saleId)}
+            size="icon"
+            type="button"
+            variant="ghost"
+          >
+            <Undo2 />
+          </Button>
+        </TableCell>
+      </TableRow>
+    );
+  };
 
-          {/* Corrections Tab (when Paused) */}
-          {activeTab === "corrections" && lifecycle === "paused" && (
-            <div className="flex flex-col gap-4">
-              <Field className="max-w-xl">
-                <FieldLabel htmlFor="tools-correction-reason">
-                  Correction Reason
-                </FieldLabel>
-                <Input
-                  id="tools-correction-reason"
-                  onChange={(e) => onCorrectionReasonChange(e.target.value)}
-                  placeholder="Reason for audit log (required for corrections)"
-                  value={correctionReason}
-                />
-              </Field>
-
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  disabled={
-                    pending ||
-                    !correctionReason.trim() ||
-                    !currentBid ||
-                    !activePlayer
-                  }
-                  onClick={onCancelHighestBid}
-                  size="sm"
-                  type="button"
-                  variant="secondary"
-                >
-                  Cancel Highest Bid
-                </Button>
-              </div>
-
-              <div className="flex flex-wrap items-end gap-3 border-t border-border/40 pt-3">
-                <Field className="max-w-md min-w-64 flex-1">
-                  <FieldLabel htmlFor="tools-reverse-sale">
-                    Sale to Reverse
-                  </FieldLabel>
-                  <Select
-                    items={openSales.map((sale) => ({
-                      label: `${sale.playerDisplayName} · ${sale.amount} cr${sale.source === "forced" ? " (Forced)" : sale.source === "direct" ? " (Direct)" : ""}`,
-                      value: sale.saleId,
-                    }))}
-                    onValueChange={(val) => onSaleIdToReverseChange(val ?? "")}
-                    value={saleIdToReverse}
-                  >
-                    <SelectTrigger className="w-full" id="tools-reverse-sale">
-                      <SelectValue placeholder="Choose a completed Sale">
-                        {(val: string | null) => {
-                          const sale = openSales.find((s) => s.saleId === val);
-                          return sale
-                            ? `${sale.playerDisplayName} · ${sale.amount} cr${sale.source === "forced" ? " (Forced)" : sale.source === "direct" ? " (Direct)" : ""}`
-                            : (val ?? undefined);
-                        }}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {openSales.map((sale) => (
-                          <SelectItem key={sale.saleId} value={sale.saleId}>
-                            {sale.playerDisplayName} · {sale.amount} cr
-                            {sale.source === "forced"
-                              ? " (Forced)"
-                              : sale.source === "direct"
-                                ? " (Direct)"
-                                : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-
-                <Button
-                  disabled={
-                    pending || !correctionReason.trim() || !saleIdToReverse
-                  }
-                  onClick={() => onReverseSale(saleIdToReverse)}
-                  size="sm"
-                  type="button"
-                  variant="destructive"
-                >
-                  Reverse Sale
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Direct Sale Tab */}
-          {activeTab === "direct-sale" && lifecycle === "paused" && (
-            <div className="flex flex-col gap-4">
-              <Field className="max-w-xl">
-                <FieldLabel htmlFor="tools-direct-sale-reason">
-                  Correction Reason
-                </FieldLabel>
-                <Input
-                  id="tools-direct-sale-reason"
-                  onChange={(e) => onCorrectionReasonChange(e.target.value)}
-                  placeholder="Reason for audit log (required)"
-                  value={correctionReason}
-                />
-              </Field>
-
-              <div className="flex flex-wrap items-end gap-3">
-                {/* Player selector */}
-                <Field className="min-w-56 flex-1">
-                  <FieldLabel htmlFor="tools-direct-sale-player">
-                    Player
-                  </FieldLabel>
-                  <Select
-                    items={eligiblePlayersForDirectSale.map((p) => ({
-                      label: p.displayName,
-                      value: p.id,
-                    }))}
-                    onValueChange={(val) => onDirectSalePlayerChange(val ?? "")}
-                    value={directSalePlayerId}
-                  >
-                    <SelectTrigger
-                      className="w-full"
-                      id="tools-direct-sale-player"
-                    >
-                      <SelectValue placeholder="Choose a Player" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {eligiblePlayersForDirectSale.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.displayName}
-                            {p.tierId ? ` · ${p.startingPrice} cr` : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-
-                {/* Team selector */}
-                <Field className="min-w-48 flex-1">
-                  <FieldLabel htmlFor="tools-direct-sale-team">Team</FieldLabel>
-                  <Select
-                    items={teams.map((t) => ({
-                      label: t.name ?? t.id,
-                      value: t.id,
-                    }))}
-                    onValueChange={(val) => onDirectSaleTeamChange(val ?? "")}
-                    value={directSaleTeamId}
-                  >
-                    <SelectTrigger
-                      className="w-full"
-                      id="tools-direct-sale-team"
-                    >
-                      <SelectValue placeholder="Choose a Team" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {teams.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            {t.name ?? t.id} · {t.remainingBudget} cr left
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-
-                {/* Credit amount */}
-                <Field className="w-36">
-                  <FieldLabel htmlFor="tools-direct-sale-amount">
-                    Credits
-                  </FieldLabel>
-                  <Input
-                    id="tools-direct-sale-amount"
-                    min={1}
-                    onChange={(e) =>
-                      onDirectSaleAmountChange(Number(e.target.value))
-                    }
-                    placeholder="Amount"
-                    type="number"
-                    value={directSaleAmount > 0 ? directSaleAmount : ""}
-                  />
-                </Field>
-
-                <Button
-                  disabled={
-                    pending ||
-                    !correctionReason.trim() ||
-                    !directSalePlayerId ||
-                    !directSaleTeamId ||
-                    directSaleAmount < 1
-                  }
-                  onClick={onDirectSale}
-                  size="sm"
-                  type="button"
-                  variant="destructive"
-                >
-                  Confirm Direct Sale
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Rejected Bids Log Tab */}
-          {activeTab === "rejections" && (
-            <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">
-                Recent rejected bids (visible only to the Organizer and
-                submitting team):
+  return (
+    <LiveModule>
+      <LiveModuleHead title="Corrections">
+        {paused
+          ? `${sales.length} ${sales.length === 1 ? "Sale" : "Sales"}`
+          : "Pause the Auction to correct it"}
+      </LiveModuleHead>
+      {snapshot.currentBid && snapshot.activePlayer && (
+        <div className="border-t px-4 py-2.5">
+          {paused && asking === "bid" ? (
+            <ReasonForm
+              action="Cancel Highest Bid"
+              keep="Keep Bid"
+              onKeep={keep}
+              onSubmit={(reason) => void onCancelHighestBid(reason).then(done)}
+              pending={pending}
+              question={`Why cancel the Bid of ${formatCredits(snapshot.currentBid.amount)} cr?`}
+            />
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 flex-col">
+                <span className="font-medium">Highest Bid</span>
+                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                  {teamLabel(leader)},{" "}
+                  {formatCredits(snapshot.currentBid.amount)} cr
+                </span>
               </span>
-              {rejections.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-xs">
-                  {rejections.map((rejection, i) => (
-                    <li
-                      key={i}
-                      className="flex items-center justify-between rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-1.5 font-mono"
-                    >
-                      <span className="font-bold text-destructive">
-                        {rejection.amount} cr
-                      </span>
-                      <span className="text-muted-foreground">
-                        {rejection.reason}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="py-3 text-xs text-muted-foreground italic">
-                  No bids have been rejected.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Shortcuts Tab */}
-          {activeTab === "shortcuts" && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-              {LIVE_SHORTCUTS.map((shortcut) => (
-                <div
-                  key={shortcut.action}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/20 p-2.5 text-xs"
-                >
-                  <span className="text-muted-foreground">
-                    {shortcut.description}
-                  </span>
-                  <kbd className="rounded border bg-background px-2 py-0.5 font-mono text-xs font-bold shadow-xs">
-                    {shortcut.key.toUpperCase()}
-                  </kbd>
-                </div>
-              ))}
+              <Button
+                disabled={!paused || pending}
+                onClick={() => setAsking("bid")}
+                type="button"
+                variant="destructive"
+              >
+                Cancel Bid
+              </Button>
             </div>
           )}
         </div>
       )}
+      {sales.length === 0 ? (
+        <p className="border-t px-4 py-4 text-muted-foreground">
+          Completed Sales appear here.
+        </p>
+      ) : (
+        <div className="relative max-h-80 overflow-y-auto border-t px-2 pb-2">
+          <Table aria-label="Completed Sales">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Player</TableHead>
+                <TableHead className="text-right">Price</TableHead>
+                <TableHead>
+                  <span className="sr-only">Reverse</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>{sales.map(saleRow)}</TableBody>
+          </Table>
+        </div>
+      )}
+    </LiveModule>
+  );
+}
+
+function DirectSale({
+  eligiblePlayers,
+  maxRoster,
+  onDirectSale,
+  paused,
+  pending,
+  teams,
+}: {
+  eligiblePlayers: LiveOrganizerToolsProps["eligiblePlayers"];
+  maxRoster: number;
+  onDirectSale: LiveOrganizerToolsProps["onDirectSale"];
+  paused: boolean;
+  pending: boolean;
+  teams: LiveTeamPublicState[];
+}) {
+  const id = useId();
+  const [playerId, setPlayerId] = useState("");
+  const [teamId, setTeamId] = useState("");
+  const [typed, setTyped] = useState("");
+  const [reason, setReason] = useState("");
+  const player = eligiblePlayers.find((item) => item.id === playerId);
+  const amount = Number(typed);
+  const cannotTake = (team: LiveTeamPublicState) =>
+    amount > team.remainingBudget || team.rosterCount >= maxRoster;
+  const team = teams.find((item) => item.id === teamId && !cannotTake(item));
+  const ready = paused && !!player && !!team && amount > 0 && !!reason.trim();
+  return (
+    <LiveModule>
+      <LiveModuleHead title="Direct Sale">
+        {paused ? "No Bids needed" : "Pause the Auction to sell directly"}
+      </LiveModuleHead>
+      {paused && (
+        <form
+          className="flex flex-col gap-4 border-t p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!ready || pending) return;
+            void onDirectSale({
+              amount,
+              playerEntryId: player.id,
+              reason,
+              teamId: team.id,
+            }).then((accepted) => {
+              if (!accepted) return;
+              setPlayerId("");
+              setTeamId("");
+              setTyped("");
+              setReason("");
+            });
+          }}
+        >
+          <div className="grid grid-cols-[1fr_7rem] gap-3">
+            <Field className="min-w-0">
+              <FieldLabel htmlFor={`${id}-player`}>Player</FieldLabel>
+              <NativeSelect
+                id={`${id}-player`}
+                onChange={(event) => {
+                  setPlayerId(event.target.value);
+                  const next = eligiblePlayers.find(
+                    (item) => item.id === event.target.value,
+                  );
+                  // The Starting Price is the likeliest amount.
+                  if (next) setTyped(String(next.startingPrice));
+                }}
+                value={player?.id ?? ""}
+              >
+                <NativeSelectOption value="">
+                  Choose a Player
+                </NativeSelectOption>
+                {eligiblePlayers.map((item) => (
+                  <NativeSelectOption key={item.id} value={item.id}>
+                    {item.displayName}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-amount`}>Credits</FieldLabel>
+              <Input
+                className="tabular-nums"
+                id={`${id}-amount`}
+                inputMode="numeric"
+                maxLength={9}
+                onChange={(event) =>
+                  setTyped(event.target.value.replace(/\D/g, ""))
+                }
+                value={typed}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="font-medium" id={`${id}-teams`}>
+              Team
+            </span>
+            <ToggleGroup
+              aria-labelledby={`${id}-teams`}
+              className="grid w-full grid-cols-2 gap-2"
+              onValueChange={(value) => setTeamId(String(value[0] ?? ""))}
+              value={team ? [team.id] : []}
+              variant="outline"
+            >
+              {teams.map((item) => (
+                <ToggleGroupItem
+                  className="h-11 min-w-0 justify-between gap-2 px-2.5"
+                  disabled={cannotTake(item)}
+                  key={item.id}
+                  value={item.id}
+                >
+                  <TeamTag className="text-xs" team={item} />
+                  <span className="text-xs font-normal tabular-nums">
+                    {item.rosterCount >= maxRoster
+                      ? "Full"
+                      : formatCredits(item.remainingBudget)}
+                  </span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+          <Field>
+            <FieldLabel htmlFor={`${id}-reason`}>Direct Sale reason</FieldLabel>
+            <Input
+              id={`${id}-reason`}
+              maxLength={CORRECTION_REASON_MAX}
+              onChange={(event) => setReason(event.target.value)}
+              value={reason}
+            />
+          </Field>
+          <Button disabled={!ready || pending} type="submit">
+            {player && team
+              ? `Sell ${player.displayName} to ${teamLabel(team)}`
+              : "Sell Player"}
+          </Button>
+        </form>
+      )}
+    </LiveModule>
+  );
+}
+
+/** Private: every Team's for the Organizer, only its own for a Representative. */
+export function LiveRejectedBids({
+  rejections,
+}: {
+  rejections: LiveBidRejection[];
+}) {
+  return (
+    <LiveModule>
+      <LiveModuleHead title="Rejected Bids">
+        {rejections.length} for this Player
+      </LiveModuleHead>
+      {rejections.length === 0 ? (
+        <p className="border-t px-4 py-4 text-muted-foreground">
+          No Bids have been rejected.
+        </p>
+      ) : (
+        <ul className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto border-t px-4">
+          {rejections.map((rejection, index) => (
+            <li
+              className="flex gap-3 py-2.5"
+              key={`${rejection.serverTime}-${index}`}
+            >
+              <CircleX
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-destructive"
+              />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="font-medium">
+                  {BID_REJECTION_MESSAGES[rejection.reason]}
+                </span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  Bid {formatCredits(rejection.amount)} cr at{" "}
+                  {formatTime(rejection.serverTime)}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </LiveModule>
+  );
+}
+
+const KEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+
+function KeyboardMap() {
+  const used = new Set(LIVE_SHORTCUTS.map((item) => item.key.toUpperCase()));
+  return (
+    <LiveModule>
+      <LiveModuleHead title="Keyboard shortcuts" />
+      <div className="flex flex-col gap-3 px-4 pb-4">
+        <div aria-hidden className="flex flex-col items-center gap-1">
+          {KEY_ROWS.map((row) => (
+            <div className="flex gap-1" key={row}>
+              {[...row].map((letter) => (
+                <span
+                  className={cn(
+                    "flex size-6 items-center justify-center rounded-[5px] text-xs @sm:size-7.5",
+                    used.has(letter)
+                      ? "bg-foreground font-semibold text-background"
+                      : "bg-foreground/7 text-muted-foreground",
+                  )}
+                  key={letter}
+                >
+                  {letter}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <ul className="grid gap-x-4 gap-y-1.5 text-xs @xs:grid-cols-2">
+          {LIVE_SHORTCUTS.map((shortcut) => (
+            <li className="flex items-center gap-2" key={shortcut.key}>
+              <kbd className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] bg-key font-sans font-medium shadow-[0_0_0_1px_rgb(0_0_0/0.12)]">
+                {shortcut.key.toUpperCase()}
+              </kbd>
+              {shortcut.description}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </LiveModule>
+  );
+}
+
+export const LiveOrganizerTools = memo(function LiveOrganizerTools(
+  props: LiveOrganizerToolsProps,
+) {
+  const { eligiblePlayers, onDirectSale, pending, snapshot } = props;
+  return (
+    <div className="grid items-start gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
+      <Corrections {...props} />
+      <DirectSale
+        eligiblePlayers={eligiblePlayers}
+        maxRoster={snapshot.you.maxRoster}
+        onDirectSale={onDirectSale}
+        paused={snapshot.lifecycle === "paused"}
+        pending={pending}
+        teams={snapshot.teams}
+      />
+      <div className="flex min-w-0 flex-col gap-4">
+        <LiveRejectedBids rejections={snapshot.rejections} />
+        <KeyboardMap />
+      </div>
     </div>
   );
 });

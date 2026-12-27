@@ -389,6 +389,14 @@ export interface LiveBidItem {
   teamId: string;
 }
 
+/** The Rule Set facts a console needs to explain Bids and Budgets. */
+export interface LiveRuleFacts {
+  bidIncrement: number;
+  /** The Auction-wide Starting Price, or 0 when Tiers supply the price. */
+  defaultStartingPrice: number;
+  minRoster: number;
+}
+
 export interface LiveSnapshot {
   activePlayer: LiveActivePlayer | null;
   activeTierId: null | string;
@@ -410,6 +418,7 @@ export interface LiveSnapshot {
   /** Every Player Representative, collated from the Team rows they belong to. */
   representatives: LiveRepresentative[];
   revision: number;
+  rules: LiveRuleFacts;
   rulesMode: RulesMode;
   serverTime: string;
   teams: LiveTeamPublicState[];
@@ -433,3 +442,46 @@ export const DEFAULT_TIMED_CLOSE_SECONDS = 30;
 
 /** The Timed Close response window: a final-seconds Bid moves the deadline. */
 export const ANTI_SNIPE_SECONDS = 5;
+
+/**
+ * The Credits a Team should keep to fill the rest of its minimum Roster at
+ * Starting Prices, assuming it wins the Active Player.
+ *
+ * This explains the Budget to a Representative; it never decides a Bid. The
+ * server's Legal Completion check is stricter because it also weighs Starting
+ * Price overrides and every other Team.
+ */
+export function minimumRosterReserve({
+  activeTierId,
+  hasActivePlayer,
+  rosterCount,
+  rules,
+  tierCounts,
+  tiers,
+}: {
+  /** The Active Player's own Tier, or null under Simple Rules. */
+  activeTierId: null | string;
+  hasActivePlayer: boolean;
+  rosterCount: number;
+  rules: LiveRuleFacts;
+  tierCounts: Record<string, number>;
+  tiers: Pick<LiveTierProgress, "id" | "minPerTeam" | "startingPrice">[];
+}): number {
+  let places = Math.max(
+    0,
+    rules.minRoster - rosterCount - (hasActivePlayer ? 1 : 0),
+  );
+  let credits = 0;
+  for (const tier of tiers) {
+    const held =
+      (tierCounts[tier.id] ?? 0) +
+      (hasActivePlayer && tier.id === activeTierId ? 1 : 0);
+    const missing = Math.max(0, tier.minPerTeam - held);
+    credits += missing * tier.startingPrice;
+    places -= missing;
+  }
+  const cheapest = tiers.length
+    ? Math.min(...tiers.map((tier) => tier.startingPrice))
+    : rules.defaultStartingPrice;
+  return credits + Math.max(0, places) * cheapest;
+}

@@ -31,7 +31,7 @@ The default setup order is:
 
 1. Enter the required Auction title and Game name, then choose Simple or Tiered Rules and Manual or Timed Close.
 2. Add Player Entries manually or import CSV or XLSX.
-3. Create Teams manually or use Calculate Teams. The calculator asks for minimum and maximum Roster sizes, presents every feasible Team count, and saves those values for the later Rules step.
+3. Create Teams manually or use Calculate Teams. The calculator starts from either side: minimum and maximum Roster sizes give every feasible Team count, and a Team count gives Roster sizes. Applying a result saves the Roster sizes for the later Rules step.
 4. Choose a Player Representative or invite an Outside Representative for each Team.
 5. Configure the shared Budget, Bid Increment, Roster Rules, Tiers, Tier limits, Starting Prices, and timer when applicable.
 6. Resolve every Readiness error and start the Auction.
@@ -55,6 +55,21 @@ An Auction supports up to 32 Teams, with 16 recommended for the free beta. Team 
 Calculate Teams uses Player count, preassigned Player Representatives, minimum and maximum Roster sizes, and available Tier constraints. It shows all feasible counts and a recommendation; the Organizer chooses. Generated Teams begin unnamed and without a representative.
 
 Invitations target one email, are single-use, and require the exact invited verified email. Issuing a newer invitation immediately invalidates older invitations for that Team. The Organizer may replace a representative while the Auction is Draft, Ready, or Paused.
+
+Starting from a Team count adds only the missing Teams and never removes one. An Organizer who asks for fewer Teams than exist must remove Teams first.
+
+## Suggested Rules
+
+During setup, TournyHub calculates Rules from the Players, Teams, and Tiers already present.
+
+- A Rule that was never set shows its suggestion. It is not saved until the Organizer saves the Rules.
+- A Rule the Organizer entered or saved never changes by itself. When it differs from the suggestion, the Organizer may take the suggestion for that field or for all fields.
+- The entered Starting Price sets the scale of the other suggestions. Under Simple Rules, an entered Budget does so when no Starting Price was entered.
+- Budget Style sets how far the suggested Budget exceeds the Starting Prices of a Team's equal share of the Players: Tight 2×, Balanced 3× (the default), or Open 5×.
+- Under Tiered Rules, the Budget and Tier limits wait until every available Player has a Tier. Taking a Tier's suggested limits saves them immediately, as other Tier edits do. A new Tier starts with a Starting Price that continues the ladder.
+- Suggestions pass the same Legal Completion check as Readiness. When the entered Rules cannot be completed, the Rules station explains why before the Organizer saves.
+
+Suggestions never apply to a Live or Paused Auction.
 
 ## Rule modes
 
@@ -94,11 +109,11 @@ Readiness errors are grouped by Teams, Players, Rules, Tiers, invitations, and f
 
 ## Live Auction flow
 
-Only one Player is active at a time. Within the Active Tier, the Organizer may choose the next Player or use Random Selection. A randomly selected Player is immediately visible and cannot be redrawn without returning them to the queue with a recorded reason.
+Only one Player is active at a time. Within the Active Tier, the Organizer may choose the next Player or use Random Selection. A randomly selected Player is chosen and committed by the server, then revealed to every participant by a short wheel that anyone may skip, and cannot be redrawn without returning them to the queue with a recorded reason.
 
 A Team Representative sees the Active Player, current price, leading Team, close state, exact next-price Bid button, remaining Budget, legal spending reserve, Roster capacity, Tier capacity, connection status, and Bid acknowledgement state.
 
-The Organizer and Team Representatives can browse a read-only Player directory while Live or Paused. It includes every Tier, including unopened Tiers, and supports combined Player-name search and Tier/status/Team filters, sortable columns, resettable filters, and configurable pagination. TanStack Table manages filtering, sorting, and pagination; shadcn Select provides the dropdown controls. Each Player shows their current status, acquired Team, and Sale price when assigned. Waiting Players, active bidding, the Unsold Pool, Final Unsold, Forced Assignments, and preassigned Player Representatives remain distinct. Counts distinguish Sales, representatives, and remaining Players. The directory updates with the authorized live snapshot, preserves browsing choices across updates, flags stale state during reconnection, and never includes phone numbers or custom fields. Mobile cards use the same filtered and sorted rows. Dropdown keyboard navigation never triggers Auction shortcuts.
+The Organizer and Team Representatives can browse a read-only Player directory while Live or Paused. It includes every Tier, including unopened Tiers, and opens as a board coloured by Team where any Player opens their details. A table view supports combined Player-name search and Tier/status/Team filters, sortable columns, resettable filters, and configurable pagination. TanStack Table manages filtering, sorting, and pagination; shadcn Select provides the dropdown controls. Each Player shows their current status, acquired Team, and Sale price when assigned. Waiting Players, active bidding, the Unsold Pool, Final Unsold, Forced Assignments, and preassigned Player Representatives remain distinct. Counts distinguish Sales, representatives, and remaining Players. The directory updates with the authorized live snapshot, preserves browsing choices across updates, flags stale state during reconnection, and never includes phone numbers or custom fields. Mobile cards use the same filtered and sorted rows. Dropdown keyboard navigation never triggers Auction shortcuts.
 
 A submitted Bid is not shown as accepted until PostgreSQL commits it. The first valid request received by the server wins a simultaneous price. A Team cannot bid after reaching a total or Tier maximum. A Bid is also invalid if winning would leave insufficient Credits or remaining Players for the Team's cheapest Legal Completion.
 
@@ -163,7 +178,7 @@ The application uses a permanent dark appearance, responsive desktop and mobile 
 
 Live prices, Budgets, timers, and counts use tabular numerals. Bid submission is one action with no confirmation dialog. The button displays the exact next price, becomes pending during submission, and reports the authoritative result.
 
-Live sounds are opt-in and begin muted. Motion is restrained, interruptible, and disabled or reduced by User preference. No confetti or casino imagery appears.
+Live sounds are opt-in and begin muted. Motion is restrained, interruptible, and disabled or reduced by User preference. The Player draw is the one theatrical moment: under Timed Close it takes at most an eighth of the countdown, and a Bid or a pause ends it. No confetti or casino imagery appears.
 
 The Organizer has visible controls and keyboard shortcuts for pause, resume, closing, cancelling close, marking unsold, and choosing the next Player. Shortcuts do not fire while typing.
 

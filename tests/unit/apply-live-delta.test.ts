@@ -42,6 +42,7 @@ function snapshot(overrides: Partial<LiveSnapshot> = {}): LiveSnapshot {
     representatives: [],
     rejections: [],
     revision: 7,
+    rules: { bidIncrement: 5, defaultStartingPrice: 10, minRoster: 2 },
     rulesMode: "simple",
     serverTime: "2026-09-20T10:00:00.000Z",
     teams: [

@@ -104,7 +104,7 @@ test("capture the setup console shots", async ({ browser, page }) => {
     await shoot(page, "representatives-desktop");
 
     await openStation(page, "Rules");
-    await page.getByLabel("Budget").fill("100");
+    await page.getByLabel("Budget", { exact: true }).fill("100");
     await page.getByLabel("Bid Increment").fill("5");
     await page.getByLabel("Minimum Roster size").fill("2");
     await page.getByLabel("Maximum Roster size").fill("3");
