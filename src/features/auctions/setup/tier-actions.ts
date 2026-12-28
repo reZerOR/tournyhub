@@ -11,11 +11,18 @@ import {
   TierSetupError,
   updateTier,
 } from "@/server/auction-command/tiers";
-import { getPlayerEntriesForOrganizer } from "@/server/auction-query/player-entries";
+import {
+  getCustomPlayerFieldsForOrganizer,
+  getPlayerEntriesForOrganizer,
+} from "@/server/auction-query/player-entries";
 import { getTeamsForOrganizer } from "@/server/auction-query/teams";
 import { getTiersForOrganizer } from "@/server/auction-query/tiers";
 import { getCurrentSession } from "@/server/auth/session";
 import { getPool } from "@/server/database/pool";
+import {
+  serializeCustomPlayerField,
+  type SerializedCustomPlayerField,
+} from "@/features/auctions/setup/serialize-player";
 import {
   serializeTier,
   type SerializedTier,
@@ -30,6 +37,7 @@ export type TierResult =
 
 export interface TiersBoard {
   assignments: SerializedTierAssignment[];
+  customFields: SerializedCustomPlayerField[];
   teamCount: number;
   tiers: SerializedTier[];
 }
@@ -66,22 +74,28 @@ export async function loadTiersBoardAction(
   const session = await getCurrentSession();
   if (!session) return null;
 
-  const [tiers, entries, teams] = await Promise.all([
+  const [tiers, entries, teams, customFields] = await Promise.all([
     getTiersForOrganizer(getPool(), session.user.id, auctionId),
     getPlayerEntriesForOrganizer(getPool(), session.user.id, auctionId),
     getTeamsForOrganizer(getPool(), session.user.id, auctionId),
+    getCustomPlayerFieldsForOrganizer(getPool(), session.user.id, auctionId),
   ]);
-  if (!tiers || !entries || !teams) return null;
+  if (!tiers || !entries || !teams || !customFields) return null;
 
   return {
     assignments: entries
       .filter((entry) => !entry.isRepresentative)
       .map((entry) => ({
+        customValues: entry.customValues,
         displayName: entry.displayName,
+        externalPlayerId: entry.externalPlayerId,
         id: entry.id,
+        phoneNumber: entry.phoneNumber,
         role: entry.role,
+        startingPriceOverride: entry.startingPriceOverride,
         tierId: entry.tierId,
       })),
+    customFields: customFields.map(serializeCustomPlayerField),
     teamCount: teams.length,
     tiers: tiers.map(serializeTier),
   };

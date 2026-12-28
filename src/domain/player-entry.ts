@@ -66,6 +66,34 @@ export function findDuplicateDisplayNames(
   );
 }
 
+/** The Player Entry fields an Organizer can search by. */
+export type SearchablePlayerEntry = Pick<
+  PlayerEntry,
+  | "customValues"
+  | "displayName"
+  | "externalPlayerId"
+  | "phoneNumber"
+  | "role"
+  | "startingPriceOverride"
+>;
+
+/** True when any field of the Player Entry contains the search text. */
+export function matchesPlayerSearch(
+  entry: SearchablePlayerEntry,
+  query: string,
+): boolean {
+  const search = normalizeDisplayName(query);
+  if (!search) return true;
+  return [
+    entry.displayName,
+    entry.role,
+    entry.externalPlayerId,
+    entry.phoneNumber,
+    entry.startingPriceOverride?.toString(),
+    ...Object.values(entry.customValues),
+  ].some((value) => value && normalizeDisplayName(value).includes(search));
+}
+
 function optionalText(max: number, message: string) {
   return z.preprocess((value) => {
     const trimmed = typeof value === "string" ? value.trim() : "";
