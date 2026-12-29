@@ -1,4 +1,5 @@
 import type { AuctionStatus, CloseMode, RulesMode } from "@/domain/auction";
+import { PLAYER_OFFERED_SQL } from "@/server/auction-query/progress";
 import type { Queryable } from "@/server/database/queryable";
 
 export interface ManagePersonView {
@@ -146,10 +147,8 @@ export async function getAuctionManagementForOrganizer(
     `select t."id", t."label", t."position", t."starting_price",
             t."min_per_team", t."max_per_team",
             count(pe."id")::int as "biddable_count",
-            count(pe."id") filter (where exists (
-              select 1 from "player_presentation" pp
-               where pp."player_entry_id" = pe."id"
-                 and pp."state" in ('sold', 'unsold')))::int as "offered_count",
+            count(pe."id") filter (
+              where ${PLAYER_OFFERED_SQL})::int as "offered_count",
             exists (
               select 1 from "player_presentation" tp
                where tp."auction_id" = t."auction_id"

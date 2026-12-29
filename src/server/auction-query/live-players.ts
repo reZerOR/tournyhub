@@ -18,8 +18,13 @@ export async function loadLivePlayers(
               else 'waiting'
             end as "status",
             case when pe."is_representative" then pe."team_id" else s."team_id" end as "teamId",
-            s."amount"
+            s."amount",
+            coalesce(pe."starting_price_override",
+                     case when a."rules_mode" = 'tiered' then t."starting_price" end,
+                     ars."default_starting_price", 0) as "startingPrice"
        from "player_entry" pe
+       join "auction" a on a."id" = pe."auction_id"
+       left join "auction_rule_set" ars on ars."auction_id" = pe."auction_id"
        left join "tier" t on t."id" = pe."tier_id"
        left join "sale" s on s."player_entry_id" = pe."id" and s."reversed_at" is null
        left join "unsold_membership" um on um."player_entry_id" = pe."id"

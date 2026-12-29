@@ -29,6 +29,7 @@ const players: LivePlayerSummary[] = [
   status: status as LivePlayerSummary["status"],
   teamId: [2, 3, 4].includes(index) ? "red" : null,
   amount: index === 2 ? 1000 : index === 3 ? 90 : null,
+  startingPrice: 10,
 }));
 
 function directory({

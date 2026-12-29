@@ -97,10 +97,23 @@ export interface TierProgressState {
 }
 
 /**
- * How far each Tier has progressed. A Player counts as offered once it has a
- * completed Presentation: a Sale or an Unsold result. A returned Presentation
- * does not count, because that Player is back in the offering queue.
+ * Whether the Player in the `pe` row no longer waits in its Tier's queue: a
+ * completed Presentation, or an accepted Sale. A Direct Sale has no
+ * Presentation, so without the Sale its Player would leave the queue while the
+ * Tier still waited for them, and the Tier could never finish. A returned
+ * Presentation and a reversed Sale do not count, because that Player is back in
+ * the queue.
  */
+export const PLAYER_OFFERED_SQL = `(
+  exists (
+    select 1 from "player_presentation" pp
+     where pp."player_entry_id" = pe."id"
+       and pp."state" in ('sold', 'unsold'))
+  or exists (
+    select 1 from "sale" s
+     where s."player_entry_id" = pe."id" and s."reversed_at" is null))`;
+
+/** How far each Tier has progressed. */
 export async function loadTierProgress(
   db: Queryable,
   auctionId: string,
@@ -110,10 +123,8 @@ export async function loadTierProgress(
             t."label",
             t."position",
             count(pe."id")::int as "biddableCount",
-            count(pe."id") filter (where exists (
-              select 1 from "player_presentation" pp
-               where pp."player_entry_id" = pe."id"
-                 and pp."state" in ('sold', 'unsold')))::int as "offeredCount"
+            count(pe."id") filter (
+              where ${PLAYER_OFFERED_SQL})::int as "offeredCount"
        from "tier" t
        left join "player_entry" pe
          on pe."tier_id" = t."id" and not pe."is_representative"

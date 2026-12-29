@@ -41,6 +41,8 @@ Every server query and command derives the User from the validated session. Acto
 
 Authorization must be enforced in the application command/query layer and reinforced with restrictive database access. Browser clients receive no Supabase service-role key and do not write Auction tables directly. If direct read access is used, Row Level Security policies must express the same private membership rules and have explicit tests.
 
+Supabase's Data API is closed to the browser. Every table in `public` has Row Level Security enabled with no policy, and the `anon` and `authenticated` roles hold no privileges there. The server is unaffected because it connects as the tables' owner. A migration that adds a table must enable Row Level Security on it; the database tests fail otherwise.
+
 Invitations are targeted to one normalized email, single-use, time-limited, and stored as token digests. Acceptance requires a verified session with the exact invited email. Issuing or accepting a newer invitation supersedes older pending invitations for that Team.
 
 ## Private Realtime access

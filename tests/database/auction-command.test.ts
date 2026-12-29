@@ -63,6 +63,12 @@ describe("updateDraftAuctionBasics", () => {
   it("saves autosaved Basics edits for the owning Organizer", async () => {
     const organizerId = await createTestUser("edit-owner");
     const auction = await createDraftAuction(pool, organizerId, basics);
+    // Backdated, because a create and an edit can share one millisecond.
+    await pool.query(
+      `update "auction" set "updated_at" = "updated_at" - interval '1 minute'
+        where "id" = $1`,
+      [auction.id],
+    );
 
     const updated = await updateDraftAuctionBasics(
       pool,
@@ -82,7 +88,7 @@ describe("updateDraftAuctionBasics", () => {
       rulesMode: "tiered",
       title: "Winter Classic Redux",
     });
-    expect(updated?.updatedAt.getTime()).toBeGreaterThan(
+    expect(updated?.updatedAt.getTime()).toBeGreaterThanOrEqual(
       auction.updatedAt.getTime(),
     );
   });
