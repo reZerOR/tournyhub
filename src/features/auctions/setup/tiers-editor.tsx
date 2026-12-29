@@ -32,6 +32,7 @@ import {
   moveTierAction,
   updateTierAction,
 } from "@/features/auctions/setup/tier-actions";
+import type { SerializedCustomPlayerField } from "@/features/auctions/setup/serialize-player";
 import { TierAssignmentsTable } from "@/features/auctions/setup/tier-assignments-table";
 import {
   SaveReadout,
@@ -279,12 +280,14 @@ function TierFields({
 export function TiersEditor({
   auctionId,
   assignments,
+  customFields,
   suggestion,
   teamCount = 0,
   tiers,
 }: {
   auctionId: string;
   assignments: SerializedTierAssignment[];
+  customFields: SerializedCustomPlayerField[];
   /** Re-read with the route, so it follows every save and assignment. */
   suggestion: TierLimitsSuggestion;
   teamCount?: number;
@@ -847,6 +850,7 @@ export function TiersEditor({
       >
         <TierAssignmentsTable
           assignments={currentAssignments}
+          customFields={customFields}
           onAssignBulk={handleAssignBulk}
           onAssignSingle={handleAssignSingle}
           pending={pending}

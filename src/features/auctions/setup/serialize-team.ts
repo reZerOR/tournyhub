@@ -1,3 +1,4 @@
+import type { SearchablePlayerEntry } from "@/domain/player-entry";
 import type { AuctionRuleSet } from "@/domain/rules";
 import type { Team } from "@/domain/team";
 import type { Tier } from "@/domain/tier";
@@ -89,9 +90,7 @@ export function serializeTier(tier: Tier): SerializedTier {
   };
 }
 
-export interface SerializedTierAssignment {
-  displayName: string;
+export interface SerializedTierAssignment extends SearchablePlayerEntry {
   id: string;
-  role?: null | string;
   tierId: null | string;
 }

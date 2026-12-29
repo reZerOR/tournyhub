@@ -45,6 +45,7 @@ export default async function TiersSetupPage({
     <TiersEditor
       assignments={board.assignments}
       auctionId={id}
+      customFields={board.customFields}
       suggestion={suggestion}
       teamCount={board.teamCount}
       tiers={board.tiers}

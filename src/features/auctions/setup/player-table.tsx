@@ -56,7 +56,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { normalizeDisplayName } from "@/domain/player-entry";
+import {
+  matchesPlayerSearch,
+  normalizeDisplayName,
+} from "@/domain/player-entry";
 import { renderTemplate } from "@/features/auctions/setup/render-template";
 import type {
   SerializedCustomPlayerField,
@@ -307,20 +310,7 @@ export function PlayerTable({
       row: { original: SerializedPlayerEntry },
       _columnId: string,
       filterValue: string,
-    ) => {
-      const search = filterValue.toLowerCase().trim();
-      if (!search) return true;
-      const entry = row.original;
-      if (entry.displayName.toLowerCase().includes(search)) return true;
-      if (entry.role?.toLowerCase().includes(search)) return true;
-      if (entry.externalPlayerId?.toLowerCase().includes(search)) return true;
-      if (entry.phoneNumber?.toLowerCase().includes(search)) return true;
-      if (entry.startingPriceOverride?.toString().includes(search)) return true;
-      for (const val of Object.values(entry.customValues)) {
-        if (val.toLowerCase().includes(search)) return true;
-      }
-      return false;
-    },
+    ) => matchesPlayerSearch(row.original, filterValue),
     [],
   );
 

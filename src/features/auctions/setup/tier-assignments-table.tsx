@@ -56,8 +56,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { matchesPlayerSearch } from "@/domain/player-entry";
 import { isMustHaveTier } from "@/domain/tier";
 import { renderTemplate } from "@/features/auctions/setup/render-template";
+import type { SerializedCustomPlayerField } from "@/features/auctions/setup/serialize-player";
 import type {
   SerializedTier,
   SerializedTierAssignment,
@@ -66,6 +68,7 @@ import { cn } from "cn";
 
 interface TierAssignmentsTableProps {
   assignments: SerializedTierAssignment[];
+  customFields: SerializedCustomPlayerField[];
   onAssignBulk: (
     playerEntryIds: string[],
     tierId: null | string,
@@ -79,8 +82,33 @@ interface TierAssignmentsTableProps {
   tiers: SerializedTier[];
 }
 
+/**
+ * Everything the Organizer knows about a Player, for judging their Tier. The
+ * phone number stays out, as it does in the Players table; its edit dialog
+ * shows it.
+ */
+function playerDetails(
+  entry: SerializedTierAssignment,
+  customFields: SerializedCustomPlayerField[],
+): { id: string; label: string; value: string }[] {
+  return [
+    { id: "externalPlayerId", label: "ID", value: entry.externalPlayerId },
+    ...customFields.map((field) => ({
+      id: field.id,
+      label: field.label,
+      value: entry.customValues[field.id],
+    })),
+    {
+      id: "startingPrice",
+      label: "Starting price",
+      value: entry.startingPriceOverride?.toString(),
+    },
+  ].flatMap(({ id, label, value }) => (value ? [{ id, label, value }] : []));
+}
+
 export function TierAssignmentsTable({
   assignments,
+  customFields,
   onAssignBulk,
   onAssignSingle,
   pending = false,
@@ -181,15 +209,30 @@ export function TierAssignmentsTable({
         },
         cell: ({ row }) => {
           const entry = row.original;
+          const details = playerDetails(entry, customFields);
           return (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-foreground">
-                {entry.displayName}
-              </span>
-              {entry.role && (
-                <Badge className="text-xs" variant="secondary">
-                  {entry.role}
-                </Badge>
+            <div className="flex flex-col gap-1 whitespace-normal">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-foreground">
+                  {entry.displayName}
+                </span>
+                {entry.role && (
+                  <Badge className="text-xs" variant="secondary">
+                    {entry.role}
+                  </Badge>
+                )}
+              </div>
+              {details.length > 0 && (
+                <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                  {details.map(({ id, label, value }) => (
+                    <li className="min-w-0 wrap-anywhere" key={id}>
+                      <span className="font-medium text-foreground/80">
+                        {label}:
+                      </span>{" "}
+                      {value}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           );
@@ -323,7 +366,15 @@ export function TierAssignmentsTable({
         },
       },
     ],
-    [onAssignSingle, pending, teamCount, tierCounts, tierMap, tiers],
+    [
+      customFields,
+      onAssignSingle,
+      pending,
+      teamCount,
+      tierCounts,
+      tierMap,
+      tiers,
+    ],
   );
 
   // Filtered by search & tier dropdown
@@ -335,16 +386,7 @@ export function TierAssignmentsTable({
       result = result.filter((a) => a.tierId === tierFilter);
     }
 
-    if (globalFilter.trim()) {
-      const search = globalFilter.toLowerCase().trim();
-      result = result.filter(
-        (a) =>
-          a.displayName.toLowerCase().includes(search) ||
-          (a.role && a.role.toLowerCase().includes(search)),
-      );
-    }
-
-    return result;
+    return result.filter((a) => matchesPlayerSearch(a, globalFilter));
   }, [assignments, globalFilter, tierFilter]);
 
   const table = useReactTable({
@@ -362,12 +404,10 @@ export function TierAssignmentsTable({
       },
     },
     onColumnFiltersChange: setColumnFilters,
-    onGlobalFilterChange: setGlobalFilter,
     onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
     state: {
       columnFilters,
-      globalFilter,
       rowSelection,
       sorting,
     },
@@ -404,7 +444,7 @@ export function TierAssignmentsTable({
                 aria-label="Search Players"
                 className="pl-8 text-sm"
                 onChange={(e) => setGlobalFilter(e.target.value)}
-                placeholder="Search players by name or role..."
+                placeholder="Search by name, game name, UID..."
                 value={globalFilter}
               />
             </div>

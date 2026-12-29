@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   customPlayerFieldInputSchema,
   findDuplicateDisplayNames,
+  matchesPlayerSearch,
   normalizeDisplayName,
   playerEntryInputSchema,
 } from "@/domain/player-entry";
@@ -182,5 +183,27 @@ describe("customPlayerFieldInputSchema", () => {
     expect(
       customPlayerFieldInputSchema.safeParse({ label: "a".repeat(61) }).success,
     ).toBe(false);
+  });
+});
+
+describe("matchesPlayerSearch", () => {
+  const entry = {
+    customValues: { game: "Kirin_007", rank: "GM1 / Celestial 3" },
+    displayName: "Limon",
+    externalPlayerId: "801928147",
+    phoneNumber: null,
+    role: "Flex",
+    startingPriceOverride: 1800,
+  };
+
+  it.each(["limon", "FLEX", "8019", "kirin", " celestial  3 ", "1800", ""])(
+    "finds the Player by %j",
+    (query) => {
+      expect(matchesPlayerSearch(entry, query)).toBe(true);
+    },
+  );
+
+  it("does not match text no field contains", () => {
+    expect(matchesPlayerSearch(entry, "duelist")).toBe(false);
   });
 });
