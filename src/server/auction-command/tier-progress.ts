@@ -77,9 +77,13 @@ async function replay<T>(
 }
 
 /**
- * Activates the next Tier once every earlier Tier has finished. Tier order is
- * authoritative: the Organizer cannot skip a Tier whose Players were never
- * offered, and cannot activate anything while a Player is Active.
+ * Activates a Tier that still has Players to offer.
+ *
+ * While Live, Tier order holds: every earlier Tier must have finished. While
+ * Paused, the Organizer may move to any unfinished Tier, earlier or later. A
+ * Tier left early stays unfinished, so the Auction cannot complete until the
+ * Organizer returns to it. Nothing can be activated while a Player is Active or
+ * an Unsold Round is open.
  */
 export async function activateTier(
   pool: Pool,
@@ -105,7 +109,8 @@ export async function activateTier(
       return replayed;
     }
 
-    if (auction.status !== "live") {
+    const paused = auction.status === "paused";
+    if (auction.status !== "live" && !paused) {
       await client.query("rollback");
       return reject("auction_not_live", auction.revision);
     }
@@ -138,7 +143,7 @@ export async function activateTier(
     const incompleteBeforeTarget = progress
       .slice(0, targetIndex)
       .some((tier) => tier.offeredCount < tier.biddableCount);
-    if (incompleteBeforeTarget) {
+    if (incompleteBeforeTarget && !paused) {
       await client.query("rollback");
       return reject("tier_progress_incomplete", auction.revision);
     }
@@ -157,13 +162,17 @@ export async function activateTier(
       client,
       input.auctionId,
       "tier_activated",
-      { tierId: input.tierId },
+      { previousTierId: auction.activeTierId, tierId: input.tierId },
     );
     await writeAuditEntry(client, {
       action: "activate_tier",
       actorUserId: input.actorUserId,
       auctionId: input.auctionId,
-      details: { tierId: input.tierId },
+      details: {
+        previousTierId: auction.activeTierId,
+        tierId: input.tierId,
+        whilePaused: paused,
+      },
     });
 
     const result = { tierId: input.tierId };
@@ -238,9 +247,9 @@ export async function startUnsoldRound(
       return reject("presentation_active", auction.revision);
     }
 
-    // Under Tiered Rules only the Active Tier has to be finished: the Pool can
-    // hold nothing else, because Players in a later Tier have never been
-    // offered. Under Simple Rules the whole queue is the offering scope.
+    // Under Tiered Rules only the Active Tier has to be finished: a Player who
+    // was never offered in another Tier is not in the Pool. Under Simple Rules
+    // the whole queue is the offering scope.
     const queueIncomplete =
       auction.rulesMode === "tiered"
         ? await activeTierIncomplete(client, input.auctionId)

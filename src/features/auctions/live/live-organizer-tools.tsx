@@ -9,6 +9,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
+  NativeSelectOptGroup,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import {
@@ -28,6 +29,7 @@ import {
   type LiveSnapshot,
   type LiveTeamPublicState,
 } from "@/domain/live";
+import { directSaleBlock, directSaleGroups } from "./live-direct-sale";
 import { LIVE_SHORTCUTS } from "@/features/auctions/live/live-feedback";
 import {
   Credits,
@@ -47,11 +49,6 @@ export interface DirectSaleInput {
 
 /** Each command resolves to whether the server accepted it. */
 interface LiveOrganizerToolsProps {
-  eligiblePlayers: {
-    displayName: string;
-    id: string;
-    startingPrice: number;
-  }[];
   onCancelHighestBid: (reason: string) => Promise<boolean>;
   onDirectSale: (input: DirectSaleInput) => Promise<boolean>;
   onReverseSale: (saleId: string, reason: string) => Promise<boolean>;
@@ -85,9 +82,13 @@ export function LiveTierSteps({
         title={tiers.length > 0 ? "Tiers and Unsold Rounds" : "Unsold Rounds"}
       />
       <ol className="flex flex-col divide-y divide-border border-t px-4">
-        {tiers.map((tier, index) => {
+        {tiers.map((tier) => {
           const left = Math.max(0, tier.biddableCount - tier.offeredCount);
-          const canOpen = tier.id === nextTierId && !tier.isActive;
+          // Tier order only holds while Live. Paused, any unfinished Tier opens.
+          const canOpen =
+            !tier.isActive &&
+            !tier.complete &&
+            (paused || tier.id === nextTierId);
           return (
             <li
               className="flex min-h-14 items-center gap-3 py-2.5"
@@ -120,8 +121,12 @@ export function LiveTierSteps({
                       : tier.isActive
                         ? `${left} to go`
                         : canOpen
-                          ? "Ready to open"
-                          : `Opens after ${tiers[index - 1]?.label ?? "the Active Tier"}`}
+                          ? unsoldRound
+                            ? "Close the Unsold Pool first"
+                            : snapshot.activePlayer
+                              ? "Finish the Active Player first"
+                              : `${left} to go`
+                          : "Pause to open"}
                   </span>
                 </span>
                 {tier.isActive && (
@@ -140,7 +145,7 @@ export function LiveTierSteps({
               </div>
               {canOpen && (
                 <Button
-                  disabled={busy || paused}
+                  disabled={busy || !!unsoldRound}
                   onClick={() => onActivateTier(tier.id)}
                   type="button"
                 >
@@ -413,31 +418,35 @@ function Corrections({
   );
 }
 
+const BLOCK_LABELS = { roster: "Full", tier: "Tier full" } as const;
+
 function DirectSale({
-  eligiblePlayers,
-  maxRoster,
   onDirectSale,
-  paused,
   pending,
-  teams,
-}: {
-  eligiblePlayers: LiveOrganizerToolsProps["eligiblePlayers"];
-  maxRoster: number;
-  onDirectSale: LiveOrganizerToolsProps["onDirectSale"];
-  paused: boolean;
-  pending: boolean;
-  teams: LiveTeamPublicState[];
-}) {
+  snapshot,
+}: Pick<LiveOrganizerToolsProps, "onDirectSale" | "pending" | "snapshot">) {
+  const { players, teams } = snapshot;
+  const tiers = snapshot.rulesMode === "tiered" ? snapshot.tiers : [];
+  const paused = snapshot.lifecycle === "paused";
+  const groups = directSaleGroups({ players, tiers });
   const id = useId();
   const [playerId, setPlayerId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [typed, setTyped] = useState("");
   const [reason, setReason] = useState("");
-  const player = eligiblePlayers.find((item) => item.id === playerId);
+  const player = groups
+    .flatMap((group) => group.players)
+    .find((item) => item.id === playerId);
   const amount = Number(typed);
-  const cannotTake = (team: LiveTeamPublicState) =>
-    amount > team.remainingBudget || team.rosterCount >= maxRoster;
-  const team = teams.find((item) => item.id === teamId && !cannotTake(item));
+  const blockFor = (item: LiveTeamPublicState) =>
+    directSaleBlock({
+      amount,
+      maxRoster: snapshot.you.maxRoster,
+      player,
+      team: item,
+      tiers,
+    });
+  const team = teams.find((item) => item.id === teamId && !blockFor(item));
   const ready = paused && !!player && !!team && amount > 0 && !!reason.trim();
   return (
     <LiveModule>
@@ -471,7 +480,7 @@ function DirectSale({
                 id={`${id}-player`}
                 onChange={(event) => {
                   setPlayerId(event.target.value);
-                  const next = eligiblePlayers.find(
+                  const next = players.find(
                     (item) => item.id === event.target.value,
                   );
                   // The Starting Price is the likeliest amount.
@@ -482,11 +491,22 @@ function DirectSale({
                 <NativeSelectOption value="">
                   Choose a Player
                 </NativeSelectOption>
-                {eligiblePlayers.map((item) => (
-                  <NativeSelectOption key={item.id} value={item.id}>
-                    {item.displayName}
-                  </NativeSelectOption>
-                ))}
+                {groups.map((group) => {
+                  const options = group.players.map((item) => (
+                    <NativeSelectOption key={item.id} value={item.id}>
+                      {item.status === "unsold"
+                        ? `${item.displayName} (Unsold)`
+                        : item.displayName}
+                    </NativeSelectOption>
+                  ));
+                  return group.label ? (
+                    <NativeSelectOptGroup key={group.label} label={group.label}>
+                      {options}
+                    </NativeSelectOptGroup>
+                  ) : (
+                    options
+                  );
+                })}
               </NativeSelect>
             </Field>
             <Field>
@@ -514,21 +534,24 @@ function DirectSale({
               value={team ? [team.id] : []}
               variant="outline"
             >
-              {teams.map((item) => (
-                <ToggleGroupItem
-                  className="h-11 min-w-0 justify-between gap-2 px-2.5"
-                  disabled={cannotTake(item)}
-                  key={item.id}
-                  value={item.id}
-                >
-                  <TeamTag className="text-xs" team={item} />
-                  <span className="text-xs font-normal tabular-nums">
-                    {item.rosterCount >= maxRoster
-                      ? "Full"
-                      : formatCredits(item.remainingBudget)}
-                  </span>
-                </ToggleGroupItem>
-              ))}
+              {teams.map((item) => {
+                const block = blockFor(item);
+                return (
+                  <ToggleGroupItem
+                    className="h-11 min-w-0 justify-between gap-2 px-2.5"
+                    disabled={block !== null}
+                    key={item.id}
+                    value={item.id}
+                  >
+                    <TeamTag className="text-xs" team={item} />
+                    <span className="text-xs font-normal tabular-nums">
+                      {block === "roster" || block === "tier"
+                        ? BLOCK_LABELS[block]
+                        : formatCredits(item.remainingBudget)}
+                    </span>
+                  </ToggleGroupItem>
+                );
+              })}
             </ToggleGroup>
           </div>
           <Field>
@@ -639,17 +662,14 @@ function KeyboardMap() {
 export const LiveOrganizerTools = memo(function LiveOrganizerTools(
   props: LiveOrganizerToolsProps,
 ) {
-  const { eligiblePlayers, onDirectSale, pending, snapshot } = props;
+  const { onDirectSale, pending, snapshot } = props;
   return (
     <div className="grid items-start gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
       <Corrections {...props} />
       <DirectSale
-        eligiblePlayers={eligiblePlayers}
-        maxRoster={snapshot.you.maxRoster}
         onDirectSale={onDirectSale}
-        paused={snapshot.lifecycle === "paused"}
         pending={pending}
-        teams={snapshot.teams}
+        snapshot={snapshot}
       />
       <div className="flex min-w-0 flex-col gap-4">
         <LiveRejectedBids rejections={snapshot.rejections} />

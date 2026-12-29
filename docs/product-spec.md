@@ -88,7 +88,7 @@ Tiered Rules add:
 - Exactly one Tier for every Player
 - Default Starting Price per Tier with optional Player overrides
 - Shared minimum and maximum Player counts for every Team in each Tier
-- A fixed Tier order, with one Active Tier at a time
+- A fixed Tier order, with one Active Tier at a time; the Organizer may leave the order only while paused
 
 Each next Bid is exactly the current price plus the fixed increment. The first Bid equals the Player's Starting Price. An unsold Player keeps the same Starting Price on every later offering.
 
@@ -131,7 +131,9 @@ No valid Bid produces an automatic Unsold result for that offering. Before the f
 
 ## Tier progression and unsold Players
 
-A Tier finishes after every available Player in it has been offered once. The Organizer may then activate the next Tier or start an Unsold Round containing Players from any completed Tier.
+A Tier finishes after every available Player in it has been offered once or sold by Direct Assignment. The Organizer may then activate the next Tier or start an Unsold Round containing unsold Players from any Tier.
+
+While paused, with no Active Player and no open Unsold Round, the Organizer may also activate any unfinished Tier, earlier or later. A Tier left early stays unfinished, and the Auction cannot complete until its Players have been offered.
 
 There is no retry limit for an unsold Player. The Organizer may reoffer them at the unchanged Starting Price. Once every Team satisfies its minimum requirements, the Organizer may close the Unsold Pool and mark remaining Players Final Unsold.
 
@@ -145,7 +147,8 @@ While paused, the Organizer may:
 
 - Cancel the current highest Bid and restore the previous valid Bid or Starting Price
 - Reverse a Sale, refund its Team, and return the Player to the Unsold Pool
-- **Direct Assignment**: assign a pre-registered Player to a Team at a custom Credit amount, bypassing the bidding flow (subject to Budget, Roster, Tier, and Legal Completion constraints)
+- **Direct Assignment**: assign a pre-registered Player from any Tier or the Unsold Pool to a Team at a custom Credit amount, bypassing the bidding flow (subject to Budget, Roster, Tier, and Legal Completion constraints)
+- Activate any unfinished Tier, even out of order
 - Replace a Team Representative
 - Add Players only to unopened Tiers
 - Increase every Team's Budget equally

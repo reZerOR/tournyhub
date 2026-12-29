@@ -111,6 +111,14 @@ describe("authorized live player directory", () => {
     expect(players.find((p) => p.tierId === secondTierId)?.status).toBe(
       "waiting",
     );
+    expect(
+      players
+        .filter((p) => p.status === "waiting")
+        .map((p) => [p.displayName, p.startingPrice]),
+    ).toEqual([
+      ["Bronze Player", 10],
+      ["Gold Player", 20],
+    ]);
     expect(players.find((p) => p.displayName === "Red Rep")).toMatchObject({
       status: "preassigned",
       teamId,
@@ -125,6 +133,7 @@ describe("authorized live player directory", () => {
       "amount",
       "displayName",
       "id",
+      "startingPrice",
       "status",
       "teamId",
       "tierId",

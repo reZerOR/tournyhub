@@ -153,7 +153,7 @@ export const LIFECYCLE_REJECTION_MESSAGES: Record<
   no_eligible_players: "The Unsold Pool has no eligible Player to offer.",
   no_feasible_matching:
     "No complete assignment satisfies every Team's Budget, minimums, and maximums.",
-  no_next_tier: "No later Tier remains to activate.",
+  no_next_tier: "Every Player in that Tier has already been offered.",
   no_unsold_round: "No Unsold Round is open.",
   not_organizer: "Only the Organizer can do that.",
   not_paused: "The Auction is not paused.",
@@ -161,7 +161,7 @@ export const LIFECYCLE_REJECTION_MESSAGES: Record<
   stale_revision: "The Auction changed. Refresh before continuing.",
   tier_not_in_auction: "That Tier is not in this Auction.",
   tier_progress_incomplete:
-    "Every Player in the current Tier must be offered once before the Auction moves on.",
+    "Some Players have not been offered yet. Offer them first, or pause the Auction to open another Tier.",
   unsold_pool_open:
     "The Unsold Pool still holds unresolved Players. Close it or resolve them first.",
   unsold_round_open: "An Unsold Round is already open.",
@@ -282,6 +282,8 @@ export interface LivePlayerSummary {
     | "final_unsold";
   teamId: null | string;
   amount: null | number;
+  /** What the Player is offered at, whether or not they have been sold. */
+  startingPrice: number;
 }
 
 export interface LiveTeamPublicState {
@@ -410,7 +412,10 @@ export interface LiveSnapshot {
   eligiblePlayerCount: number;
   lifecycle: LiveStatus;
   nextBidAmount: null | number;
-  /** The next Tier the Organizer may activate, if one exists. */
+  /**
+   * The first unfinished Tier, which is the only one the Organizer may activate
+   * while Live. While Paused, any unfinished Tier may be activated.
+   */
   nextTierId: null | string;
   /** Unreversed Sales the Organizer may reverse while Paused. */
   openSales: LiveSale[];

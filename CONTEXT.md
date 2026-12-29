@@ -113,7 +113,7 @@ An ordered Player category configured by the Organizer for an Auction using Tier
 _Avoid_: Group, class, category
 
 **Active Tier**:
-The Tier from which Players may currently be offered. Only one Tier is active at a time.
+The Tier from which Players may currently be offered. Only one Tier is active at a time. Tiers follow their order, but a paused Auction lets the Organizer activate any unfinished Tier.
 _Avoid_: Current group
 
 **Active Player**:

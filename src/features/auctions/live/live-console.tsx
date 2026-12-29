@@ -661,7 +661,6 @@ export function LiveConsole({
       ).then(wasAccepted),
     [auctionId, dispatch, snapshot.revision],
   );
-  const directSaleOptions = useMemo(() => eligible ?? [], [eligible]);
 
   // Everything derived from the snapshot is memoized here, above the `finished`
   // return so the hook order never varies. Without this, `bidsList` and the
@@ -1145,7 +1144,6 @@ export function LiveConsole({
 
       {role === "organizer" && (
         <LiveOrganizerTools
-          eligiblePlayers={directSaleOptions}
           onCancelHighestBid={cancelHighestBid}
           onDirectSale={sellDirectly}
           onReverseSale={reverseSale}

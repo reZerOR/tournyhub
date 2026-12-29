@@ -5,12 +5,20 @@ import {
   beginManualClose,
   finalizePresentation,
 } from "@/server/auction-command/close-player";
+import { directSale, reverseSale } from "@/server/auction-command/corrections";
+import {
+  findCompletionBlocker,
+  pauseAuction,
+  resumeAuction,
+} from "@/server/auction-command/lifecycle";
 import { selectPlayer } from "@/server/auction-command/select-player";
 import {
   activateTier,
   closeUnsoldPool,
   startUnsoldRound,
 } from "@/server/auction-command/tier-progress";
+import { getLiveSnapshot } from "@/server/auction-query/live-snapshot";
+import { getAuctionManagementForOrganizer } from "@/server/auction-query/manage";
 import { cleanupTestUsers, pool, resetLiveAuctions } from "./support";
 import {
   buildLiveAuction,
@@ -102,6 +110,152 @@ async function advanceToGold(fixture: TieredLiveFixture): Promise<void> {
     throw new Error(`activation failed: ${JSON.stringify(activated)}`);
   }
 }
+
+async function base(fixture: TieredLiveFixture) {
+  return {
+    actorUserId: fixture.organizerId,
+    auctionId: fixture.auctionId,
+    commandId: commandId(),
+    expectedRevision: await revision(fixture.auctionId),
+  };
+}
+
+async function activate(fixture: TieredLiveFixture, tierIndex: number) {
+  return activateTier(pool, {
+    ...(await base(fixture)),
+    tierId: fixture.tiers[tierIndex]!.id,
+  });
+}
+
+/** Sells Player `index` directly. The Auction must be Paused. */
+async function sellDirectly(
+  fixture: TieredLiveFixture,
+  index: number,
+  teamId: string,
+): Promise<string> {
+  const outcome = await directSale(pool, {
+    ...(await base(fixture)),
+    amount: 10,
+    playerEntryId: fixture.players[index]!.id,
+    reason: "Agreed before the Auction",
+    teamId,
+  });
+  if (outcome.status !== "accepted") {
+    throw new Error(`direct sale failed: ${JSON.stringify(outcome)}`);
+  }
+  return outcome.result.saleId;
+}
+
+async function snapshotOf(fixture: TieredLiveFixture) {
+  return (await getLiveSnapshot(pool, fixture.organizerId, fixture.auctionId))!
+    .snapshot;
+}
+
+describe("Tiers and Direct Sales", () => {
+  it("finishes a Tier whose Players were all sold directly", async () => {
+    const fixture = await buildLiveTieredAuction("tier-direct");
+    await pauseAuction(pool, await base(fixture));
+    await sellDirectly(fixture, 0, fixture.redsTeamId);
+    await sellDirectly(fixture, 1, fixture.bluesTeamId);
+
+    const snapshot = await snapshotOf(fixture);
+    expect(snapshot.tiers[0]).toMatchObject({
+      complete: true,
+      offeredCount: 2,
+    });
+    expect(snapshot.nextTierId).toBe(fixture.tiers[1]!.id);
+    const management = await getAuctionManagementForOrganizer(
+      pool,
+      fixture.organizerId,
+      fixture.auctionId,
+    );
+    expect(management!.tiers[0]!.offeredCount).toBe(2);
+
+    // The next Tier opens the normal way too, without leaving Live.
+    await resumeAuction(pool, await base(fixture));
+    expect((await activate(fixture, 1)).status).toBe("accepted");
+  });
+
+  it("reopens the Tier when a Direct Sale is reversed", async () => {
+    const fixture = await buildLiveTieredAuction("tier-direct-reversed");
+    await pauseAuction(pool, await base(fixture));
+    const saleId = await sellDirectly(fixture, 0, fixture.redsTeamId);
+    await sellDirectly(fixture, 1, fixture.bluesTeamId);
+    const reversed = await reverseSale(pool, {
+      ...(await base(fixture)),
+      reason: "Wrong Team",
+      saleId,
+    });
+    expect(reversed.status).toBe("accepted");
+
+    expect((await snapshotOf(fixture)).tiers[0]).toMatchObject({
+      complete: false,
+      offeredCount: 1,
+    });
+  });
+});
+
+describe("Moving between Tiers while Paused", () => {
+  it("opens a later Tier early, then returns to the unfinished one", async () => {
+    const fixture = await buildLiveTieredAuction("tier-jump");
+    await completeUnsold(fixture, 0);
+    await pauseAuction(pool, await base(fixture));
+
+    expect((await activate(fixture, 1)).status).toBe("accepted");
+    const audit = await pool.query<{ details: unknown }>(
+      `select "details" from "audit_entry"
+        where "auction_id" = $1 and "action" = 'activate_tier'`,
+      [fixture.auctionId],
+    );
+    expect(audit.rows[0]!.details).toEqual({
+      previousTierId: fixture.tiers[0]!.id,
+      tierId: fixture.tiers[1]!.id,
+      whilePaused: true,
+    });
+
+    // Bidding continues in the Tier the Organizer chose.
+    await resumeAuction(pool, await base(fixture));
+    await completeUnsold(fixture, 2);
+    await completeUnsold(fixture, 3);
+
+    // The Tier left early still holds the Auction open until it is finished.
+    const client = await pool.connect();
+    try {
+      expect(await findCompletionBlocker(client, fixture.auctionId)).toEqual({
+        reason: "tier_progress_incomplete",
+      });
+    } finally {
+      client.release();
+    }
+    await pauseAuction(pool, await base(fixture));
+    expect((await activate(fixture, 0)).status).toBe("accepted");
+    await resumeAuction(pool, await base(fixture));
+    await completeUnsold(fixture, 1);
+    expect((await snapshotOf(fixture)).nextTierId).toBeNull();
+  });
+
+  it("still refuses a finished Tier and an Active Player", async () => {
+    const fixture = await buildLiveTieredAuction("tier-jump-guards");
+    await completeUnsold(fixture, 0);
+    await completeUnsold(fixture, 1);
+    await activate(fixture, 1);
+    await present(fixture, 2);
+    await pauseAuction(pool, await base(fixture));
+    expect(await activate(fixture, 1)).toMatchObject({
+      reason: "presentation_active",
+    });
+
+    await pool.query(
+      `update "player_presentation" set "state" = 'returned',
+              "return_reason" = 'Test', "closed_at" = now()
+        where "auction_id" = $1 and "state" = 'open'`,
+      [fixture.auctionId],
+    );
+    expect(await activate(fixture, 0)).toMatchObject({
+      reason: "no_next_tier",
+    });
+  });
+});
 
 describe("Tier progression", () => {
   it("refuses the later Tier while the current Tier still has unoffered Players", async () => {

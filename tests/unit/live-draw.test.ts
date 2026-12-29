@@ -15,7 +15,15 @@ const player = (
   id: string,
   status: LiveSnapshot["players"][number]["status"],
   tierId: null | string = "gold",
-) => ({ amount: null, displayName: id, id, status, teamId: null, tierId });
+) => ({
+  amount: null,
+  displayName: id,
+  id,
+  startingPrice: 10,
+  status,
+  teamId: null,
+  tierId,
+});
 
 const active: LiveActivePlayer = {
   closeDeadline: null,
