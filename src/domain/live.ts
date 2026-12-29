@@ -1,3 +1,4 @@
+import type { PlayerDetailOption } from "@/domain/live-player-details";
 import type { CloseMode, RulesMode } from "@/domain/auction";
 export type { CloseMode, RulesMode };
 
@@ -284,6 +285,8 @@ export interface LivePlayerSummary {
   amount: null | number;
   /** What the Player is offered at, whether or not they have been sold. */
   startingPrice: number;
+  /** The values of the details the Organizer chose to show beside the name. */
+  details: string[];
 }
 
 export interface LiveTeamPublicState {
@@ -419,6 +422,10 @@ export interface LiveSnapshot {
   nextTierId: null | string;
   /** Unreversed Sales the Organizer may reverse while Paused. */
   openSales: LiveSale[];
+  /** The details shown beside each name, or null before the Organizer chose. */
+  playerDetailKeys: null | string[];
+  /** Everything the Organizer may choose to show. */
+  playerDetailOptions: PlayerDetailOption[];
   players: LivePlayerSummary[];
   /** Every Player Representative, collated from the Team rows they belong to. */
   representatives: LiveRepresentative[];

@@ -131,6 +131,7 @@ describe("authorized live player directory", () => {
     expect(Object.keys(organizer!.snapshot.teams[0]!)).not.toContain("players");
     expect(Object.keys(players[0]!).sort()).toEqual([
       "amount",
+      "details",
       "displayName",
       "id",
       "startingPrice",

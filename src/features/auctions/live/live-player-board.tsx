@@ -51,6 +51,11 @@ function PlayerTile({
       <span className="max-w-full truncate font-medium">
         {player.displayName}
       </span>
+      {player.details.length > 0 && (
+        <span className="line-clamp-2 max-w-full text-xs break-words">
+          {player.details.join(", ")}
+        </span>
+      )}
       {team ? (
         <span className="flex max-w-full items-baseline justify-between gap-2 text-xs">
           <span className="truncate">{teamLabel(team)}</span>

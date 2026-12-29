@@ -5,8 +5,11 @@ import type { Queryable } from "@/server/database/queryable";
 export async function loadLivePlayers(
   db: Queryable,
   auctionId: string,
+  /** The details to show beside each name, in display order. */
+  detailKeys: readonly string[],
 ): Promise<LivePlayerSummary[]> {
-  const result = await db.query<LivePlayerSummary>(
+  const values = await loadDetailValues(db, auctionId, detailKeys);
+  const result = await db.query<Omit<LivePlayerSummary, "details">>(
     `select pe."id", pe."display_name" as "displayName", pe."tier_id" as "tierId",
             case
               when pe."is_representative" and pe."team_id" is not null then 'preassigned'
@@ -32,5 +35,42 @@ export async function loadLivePlayers(
       order by t."position" asc nulls last, pe."display_name" asc, pe."id" asc`,
     [auctionId],
   );
-  return result.rows;
+  return result.rows.map((row) => ({
+    ...row,
+    details: detailKeys.flatMap((key) => values.get(row.id)?.get(key) ?? []),
+  }));
+}
+
+/** Each Player's chosen detail values by key. A missing value has no entry. */
+async function loadDetailValues(
+  db: Queryable,
+  auctionId: string,
+  detailKeys: readonly string[],
+): Promise<Map<string, Map<string, string>>> {
+  const byPlayer = new Map<string, Map<string, string>>();
+  if (detailKeys.length === 0) return byPlayer;
+  const result = await db.query<{ id: string; key: string; value: string }>(
+    `select pe."id", detail."key", detail."value"
+       from "player_entry" pe
+       left join "tier" t on t."id" = pe."tier_id"
+       cross join lateral (
+         values ('role', pe."role"),
+                ('external_id', pe."external_player_id"),
+                ('tier', t."label")
+         union all
+         select pecv."custom_player_field_id"::text, pecv."value"
+           from "player_entry_custom_value" pecv
+          where pecv."player_entry_id" = pe."id"
+       ) detail ("key", "value")
+      where pe."auction_id" = $1
+        and detail."key" = any($2::text[])
+        and detail."value" is not null`,
+    [auctionId, detailKeys],
+  );
+  for (const { id, key, value } of result.rows) {
+    const values = byPlayer.get(id) ?? new Map<string, string>();
+    values.set(key, value);
+    byPlayer.set(id, values);
+  }
+  return byPlayer;
 }

@@ -10,29 +10,27 @@ import type {
   LiveTeamPublicState,
 } from "@/domain/live";
 import { Credits, LiveModule, Price, TeamTag, teamLabel } from "./live-parts";
+import { activePlayerFields } from "./live-player-detail-fields";
 import { formatCredits, getTeamColor, teamMonogramStyle } from "./live-theme";
-
-/** How many custom fields fit on the card before Details has to carry them. */
-const FIELDS_ON_CARD = 4;
 
 /** The Active Player, with the Organizer's own fields on the surface. */
 export function LivePlayerStage({
   activePlayer,
+  detailKeys,
   leadingTeam,
   nextBid,
   onDetails,
   price,
 }: {
   activePlayer: LiveActivePlayer;
+  /** The details the Organizer chose to show, or null before any choice. */
+  detailKeys: null | string[];
   leadingTeam: LiveTeamPublicState | null;
   nextBid: null | number;
   onDetails: () => void;
   price: number;
 }) {
-  const fields = [
-    ...(activePlayer.role ? [{ label: "Role", value: activePlayer.role }] : []),
-    ...(activePlayer.customFields ?? []),
-  ].slice(0, FIELDS_ON_CARD);
+  const fields = activePlayerFields(activePlayer, detailKeys);
   return (
     <LiveModule aria-label="Active Player">
       <div className="grid @sm:grid-cols-[9rem_1fr]">

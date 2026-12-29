@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseCustomFieldValues } from "@/features/auctions/live/live-player-details-dialog";
-import { isMobileField } from "@/server/auction-query/live-snapshot";
+import { isMobileField } from "@/domain/live-player-details";
 
 describe("live player details parsing & privacy", () => {
   describe("parseCustomFieldValues", () => {

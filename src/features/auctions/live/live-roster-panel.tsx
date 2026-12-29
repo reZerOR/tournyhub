@@ -1,10 +1,11 @@
 "use client";
 
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { Crown } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import type {
+  LivePlayerSummary,
   LiveRepresentative,
   LiveSale,
   LiveTeamPublicState,
@@ -21,9 +22,12 @@ const SOURCE_LABELS: Partial<Record<LiveSale["source"], string>> = {
 };
 
 interface LiveRosterPanelProps {
+  /** The Organizer's control in the heading. */
+  actions?: ReactNode;
   maxRoster: number;
   onPlayer: (playerEntryId: string) => void;
   openSales: LiveSale[];
+  players: LivePlayerSummary[];
   representatives: LiveRepresentative[];
   teams: LiveTeamPublicState[];
   youTeamId: null | string;
@@ -31,17 +35,25 @@ interface LiveRosterPanelProps {
 
 /** Every Roster side by side, with the places each Team still has open. */
 export const LiveRosterPanel = memo(function LiveRosterPanel({
+  actions,
   maxRoster,
   onPlayer,
   openSales,
+  players: directory,
   representatives,
   teams,
   youTeamId,
 }: LiveRosterPanelProps) {
+  const detailsById = new Map(
+    directory.map((player) => [player.id, player.details]),
+  );
   return (
     <LiveModule>
       <LiveModuleHead title="Teams">
-        {teams.length} Teams, {maxRoster} places each
+        <span>
+          {teams.length} Teams, {maxRoster} places each
+        </span>
+        {actions}
       </LiveModuleHead>
       <div
         aria-label="Team Rosters"
@@ -111,6 +123,11 @@ export const LiveRosterPanel = memo(function LiveRosterPanel({
                         <span className="max-w-full truncate text-xs font-medium">
                           {player.name}
                         </span>
+                        {!!detailsById.get(player.id)?.length && (
+                          <span className="line-clamp-4 max-w-full text-xs break-words">
+                            {detailsById.get(player.id)!.join(", ")}
+                          </span>
+                        )}
                         <span className="text-xs text-muted-foreground">
                           {player.amount === null ? (
                             "Representative"

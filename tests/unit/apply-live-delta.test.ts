@@ -38,6 +38,8 @@ function snapshot(overrides: Partial<LiveSnapshot> = {}): LiveSnapshot {
     nextBidAmount: 15,
     nextTierId: null,
     openSales: [],
+    playerDetailKeys: null,
+    playerDetailOptions: [],
     players: [],
     representatives: [],
     rejections: [],

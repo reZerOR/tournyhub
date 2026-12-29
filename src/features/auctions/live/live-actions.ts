@@ -24,6 +24,7 @@ import {
 } from "@/server/auction-command/lifecycle";
 import type { LiveCommandOutcome } from "@/server/auction-command/live-command";
 import { placeBid } from "@/server/auction-command/place-bid";
+import { chooseLivePlayerDetails } from "@/server/auction-command/live-player-details";
 import {
   loadEligiblePlayers,
   type EligiblePlayer,
@@ -502,6 +503,27 @@ export async function loadLivePlayerDetailsAction(
   if (!role) return null;
 
   return getLivePlayerDetails(getPool(), auctionId, playerEntryId);
+}
+
+export async function choosePlayerDetailsAction(
+  auctionId: string,
+  keys: string[],
+): Promise<LiveActionPayload> {
+  const session = await getCurrentSession();
+  if (!session) return { outcome: { status: "unauthorized" }, snapshot: null };
+
+  const outcome = await chooseLivePlayerDetails(getPool(), {
+    actorUserId: session.user.id,
+    auctionId,
+    commandId: randomUUID(),
+    keys,
+  });
+  return settle(
+    auctionId,
+    session.user.id,
+    outcome,
+    "Everyone now sees these Player details.",
+  );
 }
 
 export async function directSaleAction(

@@ -42,6 +42,8 @@ Setup autosaves and shows Saving, Saved, or Failed to save. The Organizer may vi
 
 A Player Entry belongs to one Auction. Display name is required. Role, External Player ID, phone number, custom fields, Tier, Starting Price override, and representative link are optional when the Rule mode permits them. Player photos are not supported.
 
+While Live or Paused, the Organizer chooses which details appear beside each Player's name: role, External Player ID, Tier, and any Custom Player Field. Every participant sees the same choice on Team Rosters, the Player board, the Active Player card, and the Organizer's Player lists. Before a choice, Rosters show names only. A phone number, or a Custom Player Field labelled as one, is never offered.
+
 External Player IDs represent game UIDs or another Organizer-defined identifier and must be unique within the Auction. Duplicate display names are allowed with a warning.
 
 CSV and XLSX imports support worksheet selection, arbitrary column mapping, Custom Player Fields, normalized preview, and downloadable errors. Import is all-or-nothing after blocking errors are resolved. The Auction supports at most 2,000 Player Entries.
