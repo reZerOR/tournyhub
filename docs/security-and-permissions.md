@@ -59,6 +59,7 @@ Phone numbers are sensitive Player data.
 - They do not appear in default Player tables, the Active Player card, Realtime public payloads, platform logs, feedback, or PDF exports.
 - The Organizer may view them throughout the Auction lifecycle.
 - All Team Representatives may open Player details containing phone numbers while the Auction is Live or Paused.
+- The Organizer cannot choose a phone number, or a Custom Player Field labelled as one, for display beside Player names.
 - After completion or cancellation, a Team Representative may view phone numbers only for Players on that Team's Roster.
 - The Organizer's Results CSV includes every supplied phone number. A Team Representative's Results CSV includes phone numbers only for Players on that Team's Roster. Every CSV requires an explicit export action.
 

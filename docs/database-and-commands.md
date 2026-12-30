@@ -108,6 +108,7 @@ Draft commands may use optimistic concurrency without the stricter live lock pat
 - Reverse Sale while paused
 - Start or close an Unsold Round
 - Request constrained random matching
+- Choose the Player details shown beside each name
 - Activate the next Tier, or any unfinished Tier while Paused
 - Apply permitted Rule, Budget, Player, or representative changes while paused
 - Complete or cancel the Auction

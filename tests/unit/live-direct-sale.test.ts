@@ -17,6 +17,7 @@ function player(
 ): LivePlayerSummary {
   return {
     amount: null,
+    details: [],
     displayName: id,
     id,
     startingPrice: 10,

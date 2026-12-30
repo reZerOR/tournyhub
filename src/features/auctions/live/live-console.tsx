@@ -43,6 +43,7 @@ import {
   beginCloseAction,
   cancelBidAction,
   cancelCloseAction,
+  choosePlayerDetailsAction,
   closeUnsoldPoolAction,
   completeAuctionAction,
   directSaleAction,
@@ -81,6 +82,8 @@ import {
   type DirectSaleInput,
 } from "./live-organizer-tools";
 import { LivePlayerBoard } from "./live-player-board";
+import { nameWithDetails } from "./live-player-detail-fields";
+import { LivePlayerDetailPicker } from "./live-player-detail-picker";
 import { LivePlayerDetailsDialog } from "./live-player-details-dialog";
 import { LiveRosterPanel } from "./live-roster-panel";
 import { playLiveSound, type LiveTone } from "./live-sound";
@@ -662,6 +665,25 @@ export function LiveConsole({
     [auctionId, dispatch, snapshot.revision],
   );
 
+  const choosePlayerDetails = useCallback(
+    (keys: string[]) =>
+      dispatch(choosePlayerDetailsAction(auctionId, keys)).then(wasAccepted),
+    [auctionId, dispatch],
+  );
+  const { playerDetailKeys, playerDetailOptions } = snapshot;
+  const detailPicker = useMemo(
+    () =>
+      role === "organizer" ? (
+        <LivePlayerDetailPicker
+          chosen={playerDetailKeys}
+          onChoose={choosePlayerDetails}
+          options={playerDetailOptions}
+          pending={pending}
+        />
+      ) : null,
+    [choosePlayerDetails, pending, playerDetailKeys, playerDetailOptions, role],
+  );
+
   // Everything derived from the snapshot is memoized here, above the `finished`
   // return so the hook order never varies. Without this, `bidsList` and the
   // Tier lookup were fresh identifiers on every render, which defeated the
@@ -820,6 +842,11 @@ export function LiveConsole({
         selectionMethod: "random",
       }),
     );
+  const labelWithDetails = (player: { displayName: string; id: string }) =>
+    nameWithDetails(
+      player.displayName,
+      view.players.find(({ id }) => id === player.id)?.details ?? [],
+    );
   const openedPlayer =
     view.players.find((player) => player.id === openPlayerId) ?? null;
 
@@ -874,6 +901,7 @@ export function LiveConsole({
           ) : shownPlayer && currentPrice !== null ? (
             <LivePlayerStage
               activePlayer={shownPlayer}
+              detailKeys={playerDetailKeys}
               leadingTeam={leadingTeam ?? null}
               nextBid={nextBid}
               onDetails={() => openPlayer(shownPlayer.playerEntryId)}
@@ -931,7 +959,7 @@ export function LiveConsole({
                         </FieldLabel>
                         <Select
                           items={(eligible ?? []).map((player) => ({
-                            label: player.displayName,
+                            label: labelWithDetails(player),
                             value: player.id,
                           }))}
                           onValueChange={(value) =>
@@ -952,7 +980,7 @@ export function LiveConsole({
                             <SelectGroup>
                               {(eligible ?? []).map((player) => (
                                 <SelectItem key={player.id} value={player.id}>
-                                  {player.displayName}
+                                  {labelWithDetails(player)}
                                 </SelectItem>
                               ))}
                             </SelectGroup>
@@ -1126,9 +1154,11 @@ export function LiveConsole({
       </div>
 
       <LiveRosterPanel
+        actions={detailPicker}
         maxRoster={snapshot.you.maxRoster}
         onPlayer={openPlayer}
         openSales={snapshot.openSales}
+        players={view.players}
         representatives={snapshot.representatives}
         teams={snapshot.teams}
         youTeamId={snapshot.you.teamId}

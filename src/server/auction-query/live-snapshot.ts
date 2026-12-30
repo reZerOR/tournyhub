@@ -14,6 +14,7 @@ import {
   type LiveTierProgress,
 } from "@/domain/live";
 import type { BidRejectionReason } from "@/domain/live";
+import { activeDetailKeys, isMobileField } from "@/domain/live-player-details";
 import { deficientTeamIds } from "@/domain/matching";
 import {
   loadOpenSales,
@@ -24,22 +25,13 @@ import {
   loadUnsoldPool,
 } from "@/server/auction-query/progress";
 import type { Queryable } from "@/server/database/queryable";
+import { loadPlayerDetailOptions } from "./live-player-details";
 import { loadLivePlayers } from "./live-players";
-
-export function isMobileField(label: string): boolean {
-  const normalized = label.trim().toLowerCase();
-  return (
-    normalized.includes("phone") ||
-    normalized.includes("mobile") ||
-    normalized.includes("cell") ||
-    normalized.includes("whatsapp") ||
-    normalized.includes("contact number")
-  );
-}
 
 interface AuctionRow {
   active_tier_id: null | string;
   close_mode: CloseMode;
+  live_player_details: null | string[];
   organizer_id: string;
   revision: number;
   rules_mode: RulesMode;
@@ -168,7 +160,7 @@ export async function getLiveSnapshot(
 ): Promise<LiveAccess> {
   const auctionResult = await db.query<AuctionRow>(
     `select "organizer_id", "status", "revision", "rules_mode", "close_mode",
-            "active_tier_id", "title"
+            "active_tier_id", "live_player_details", "title"
        from "auction" where "id" = $1 and "hidden_at" is null`,
     [auctionId],
   );
@@ -254,6 +246,7 @@ export async function getLiveSnapshot(
     openSales,
     playerRepsResult,
     activeCustomFieldsResult,
+    detailOptions,
   ] = await Promise.all([
     loadTeamMinimumStates(db, auctionId, orderedTierIds),
     presentation
@@ -299,7 +292,12 @@ export async function getLiveSnapshot(
       : Promise.resolve({
           rows: [] as { id: string; label: string; value: string }[],
         }),
+    loadPlayerDetailOptions(db, auctionId, auction.rules_mode),
   ]);
+  const detailKeys = activeDetailKeys(
+    auction.live_player_details,
+    detailOptions,
+  );
 
   const minimumStateById = new Map(
     minimumStates.map((state) => [state.id, state]),
@@ -442,7 +440,7 @@ export async function getLiveSnapshot(
     loadTierProgress(db, auctionId),
     loadOpenUnsoldRound(db, auctionId),
     loadUnsoldPool(db, auctionId, 0),
-    loadLivePlayers(db, auctionId),
+    loadLivePlayers(db, auctionId, detailKeys ?? []),
     db.query<{ count: number }>(
       `select count(*)::int as count from "player_entry" pe
       where pe."auction_id" = $1 and not pe."is_representative"
@@ -511,6 +509,8 @@ export async function getLiveSnapshot(
       nextBidAmount: nextBid,
       nextTierId: nextTier?.id ?? null,
       openSales,
+      playerDetailKeys: detailKeys,
+      playerDetailOptions: detailOptions,
       players,
       representatives,
       revision: auction.revision,

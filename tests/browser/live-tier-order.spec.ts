@@ -40,8 +40,9 @@ async function startTieredAuction(auctionId: string): Promise<void> {
               ("auction_id", "label", "normalized_label", "position",
                "starting_price", "min_per_team", "max_per_team")
            values ($1, $2::text, lower($2::text), $3, $4, 0, 1) returning "id")
-         insert into "player_entry" ("auction_id", "display_name", "tier_id")
-         select $1, $2::text || ' ' || n, new_tier."id"
+         insert into "player_entry"
+            ("auction_id", "display_name", "tier_id", "role")
+         select $1, $2::text || ' ' || n, new_tier."id", 'Duelist'
            from new_tier, generate_series(1, 2) n`,
         [auctionId, label, position, 30 - position * 10],
       );
@@ -107,4 +108,49 @@ test("sells a whole Tier directly, then opens any other Tier while Paused", asyn
   await page.getByRole("button", { name: "Resume Auction" }).click();
   await page.getByRole("button", { name: "Draw Player" }).click();
   await expect(activePlayerCard(page)).toContainText("Bronze");
+});
+
+test("shows the details the Organizer chose beside every Player's name", async ({
+  page,
+}) => {
+  await signIn(page, uniqueEmail("player-details"));
+  await createDraftAuction(page, {
+    rulesMode: "Tiered Rules",
+    title: "Player Details Auction",
+  });
+  const auctionId = new URL(page.url()).pathname.split("/")[3]!;
+  await startTieredAuction(auctionId);
+  await page.goto(`/app/auctions/${auctionId}/live`);
+
+  const board = page.getByRole("list", { exact: true, name: "Gold" });
+  const tile = board.getByRole("button", { name: /^Gold 1/ });
+  await expect(tile).not.toContainText("Duelist");
+
+  await page.getByRole("button", { name: "Player details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Player details to show" });
+  await dialog.getByRole("checkbox", { name: "Role" }).click();
+  await dialog.getByRole("checkbox", { name: "Tier" }).click();
+  await dialog.getByRole("button", { name: "Show to everyone" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(tile).toContainText("Duelist, Gold");
+
+  // The Direct Sale list says the same, without repeating its Tier heading.
+  await page.getByRole("button", { name: "Pause Auction" }).click();
+  const player = page.getByRole("combobox", { name: "Player", exact: true });
+  await player.selectOption("Gold 1 · Duelist");
+  await page
+    .getByRole("group", { name: "Team" })
+    .getByRole("button", { name: /Reds/ })
+    .click();
+  await page.getByLabel("Direct Sale reason").fill("Agreed before");
+  await page.getByRole("button", { name: "Sell Gold 1 to Reds" }).click();
+
+  // The choice is stored, so the Roster still shows it after a reload.
+  await page.reload();
+  const rosters = page.getByRole("region", { name: "Team Rosters" });
+  await expect(rosters.getByRole("button", { name: /^Gold 1/ })).toContainText(
+    "Duelist, Gold",
+  );
+  await page.getByRole("button", { name: "Player details" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Role" })).toBeChecked();
 });

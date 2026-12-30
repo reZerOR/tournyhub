@@ -29,6 +29,7 @@ import {
   type LiveSnapshot,
   type LiveTeamPublicState,
 } from "@/domain/live";
+import { nameWithDetails } from "./live-player-detail-fields";
 import { directSaleBlock, directSaleGroups } from "./live-direct-sale";
 import { LIVE_SHORTCUTS } from "@/features/auctions/live/live-feedback";
 import {
@@ -494,9 +495,13 @@ function DirectSale({
                 {groups.map((group) => {
                   const options = group.players.map((item) => (
                     <NativeSelectOption key={item.id} value={item.id}>
-                      {item.status === "unsold"
-                        ? `${item.displayName} (Unsold)`
-                        : item.displayName}
+                      {nameWithDetails(
+                        item.status === "unsold"
+                          ? `${item.displayName} (Unsold)`
+                          : item.displayName,
+                        // The heading above already names the Tier.
+                        item.details.filter((value) => value !== group.label),
+                      )}
                     </NativeSelectOption>
                   ));
                   return group.label ? (

@@ -17,6 +17,7 @@ import type {
   LivePlayerSummary,
   LiveTeamPublicState,
 } from "@/domain/live";
+import { isMobileField } from "@/domain/live-player-details";
 import { Credits, INK, PlayerStatusBadge, teamLabel } from "./live-parts";
 import { getTeamColor, teamMonogramStyle } from "./live-theme";
 
@@ -34,20 +35,6 @@ export function parseCustomFieldValues(value: string): string[] {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-/**
- * Verifies that a field is not a phone or mobile number to uphold privacy.
- */
-function isMobileField(label: string): boolean {
-  const normalized = label.trim().toLowerCase();
-  return (
-    normalized.includes("phone") ||
-    normalized.includes("mobile") ||
-    normalized.includes("cell") ||
-    normalized.includes("whatsapp") ||
-    normalized.includes("contact number")
-  );
 }
 
 /**

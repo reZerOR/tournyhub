@@ -19,6 +19,7 @@ const player = (
   amount: null,
   displayName: id,
   id,
+  details: [],
   startingPrice: 10,
   status,
   teamId: null,
