@@ -20,6 +20,7 @@ import {
   loadOpenSales,
   loadOpenUnsoldRound,
   loadRoundOfferedPlayerIds,
+  FIRST_OFFERED_PRICE_SQL,
   loadTeamMinimumStates,
   loadTierProgress,
   loadUnsoldPool,
@@ -203,17 +204,16 @@ export async function getLiveSnapshot(
         order by "position" asc`,
         [auctionId],
       ),
-      // One read of the Rule Set serves the Budget, Roster limits, Bid Increment
-      // and Timed Close duration.
+      // One read of the Rule Set serves the Roster limits, Bid Increment and
+      // Timed Close duration. Each Team's Budget comes with its Roster state.
       db.query<{
         bid_increment: null | number;
-        budget: null | number;
         default_starting_price: null | number;
         roster_max: null | number;
         roster_min: null | number;
         timed_close_seconds: number;
       }>(
-        `select "budget", "roster_min", "roster_max", "bid_increment",
+        `select "roster_min", "roster_max", "bid_increment",
               "timed_close_seconds", "default_starting_price"
          from "auction_rule_set" where "auction_id" = $1`,
         [auctionId],
@@ -357,14 +357,16 @@ export async function getLiveSnapshot(
   );
 
   const ruleSet = rules.rows[0];
-  const budget = ruleSet?.budget ?? 0;
   const rosterMax = ruleSet?.roster_max ?? 0;
   const rosterMin = ruleSet?.roster_min ?? 0;
 
   for (const team of teams) {
     const state = minimumStateById.get(team.id);
     team.rosterCount = state?.rosterCount ?? 0;
-    team.remainingBudget = Math.max(0, budget - (state?.spentCredits ?? 0));
+    team.remainingBudget = Math.max(
+      0,
+      (state?.budget ?? 0) - (state?.spentCredits ?? 0),
+    );
   }
 
   const callerTeam =
@@ -444,6 +446,7 @@ export async function getLiveSnapshot(
     db.query<{ count: number }>(
       `select count(*)::int as count from "player_entry" pe
       where pe."auction_id" = $1 and not pe."is_representative"
+        and pe."removed_at" is null
         ${auction.rules_mode === "tiered" ? `and pe."tier_id" = $2` : ""}
         and not exists (
           select 1 from "player_presentation" pp
@@ -550,6 +553,7 @@ export async function getLivePlayerDetails(
   const result = await db.query<{
     display_name: string;
     external_player_id: null | string;
+    first_offered_price: null | number;
     id: string;
     is_representative: boolean;
     role: null | string;
@@ -564,6 +568,7 @@ export async function getLivePlayerDetails(
     `select pe."id", pe."display_name", pe."role", pe."external_player_id",
             pe."starting_price_override", pe."is_representative", pe."tier_id",
             t."label" as tier_label, t."starting_price" as tier_starting_price,
+            ${FIRST_OFFERED_PRICE_SQL} as first_offered_price,
             coalesce(s."team_id", pe."team_id") as team_id,
             tm."name" as team_name, tm."color" as team_color
        from "player_entry" pe
@@ -606,7 +611,10 @@ export async function getLivePlayerDetails(
     isRepresentative: row.is_representative,
     role: row.role,
     startingPrice:
-      row.starting_price_override ?? row.tier_starting_price ?? null,
+      row.first_offered_price ??
+      row.starting_price_override ??
+      row.tier_starting_price ??
+      null,
     teamColor: row.team_color,
     teamName: row.team_name,
     tierId: row.tier_id,

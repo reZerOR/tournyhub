@@ -1,5 +1,9 @@
 import type { AuctionStatus, CloseMode, RulesMode } from "@/domain/auction";
-import { PLAYER_OFFERED_SQL } from "@/server/auction-query/progress";
+import {
+  loadTeamMinimumStates,
+  PLAYER_CHANGEABLE_SQL,
+  PLAYER_OFFERED_SQL,
+} from "@/server/auction-query/progress";
 import type { Queryable } from "@/server/database/queryable";
 
 export interface ManagePersonView {
@@ -9,6 +13,8 @@ export interface ManagePersonView {
 }
 
 export interface ManageTeamView {
+  /** This Team's Budget, or null while the Rules are incomplete. */
+  budget: null | number;
   id: string;
   invitation: null | { email: string };
   name: null | string;
@@ -16,6 +22,14 @@ export interface ManageTeamView {
   playerEntry: null | { displayName: string; id: string };
   position: number;
   representative: null | ManagePersonView;
+  spentCredits: number;
+}
+
+/** An unsold Player that may be removed or moved to another Tier. */
+export interface ManagePlayerView {
+  displayName: string;
+  id: string;
+  tierId: null | string;
 }
 
 export interface ManageTierView {
@@ -24,8 +38,6 @@ export interface ManageTierView {
   label: string;
   maxPerTeam: number;
   minPerTeam: number;
-  /** True once any Player in this Tier has been offered, so it can no longer grow. */
-  opened: boolean;
   offeredCount: number;
   position: number;
   startingPrice: number;
@@ -35,6 +47,8 @@ export interface AuctionManagement {
   auctionId: string;
   closeMode: CloseMode;
   canChangeConstraints: boolean;
+  /** Empty unless the Auction is Paused. */
+  changeablePlayers: ManagePlayerView[];
   canManageSetup: boolean;
   organizer: null | ManagePersonView;
   /** Player Entries that may still become a Player Representative. */
@@ -109,7 +123,7 @@ export async function getAuctionManagementForOrganizer(
   }>(
     `select pe."id", pe."display_name", pe."is_representative", pe."team_id"
        from "player_entry" pe
-      where pe."auction_id" = $1
+      where pe."auction_id" = $1 and pe."removed_at" is null
         and not exists (
           select 1 from "player_presentation" pp
            where pp."player_entry_id" = pe."id"
@@ -139,7 +153,6 @@ export async function getAuctionManagementForOrganizer(
     label: string;
     max_per_team: number;
     min_per_team: number;
-    opened: boolean;
     offered_count: number;
     position: number;
     starting_price: number;
@@ -148,14 +161,11 @@ export async function getAuctionManagementForOrganizer(
             t."min_per_team", t."max_per_team",
             count(pe."id")::int as "biddable_count",
             count(pe."id") filter (
-              where ${PLAYER_OFFERED_SQL})::int as "offered_count",
-            exists (
-              select 1 from "player_presentation" tp
-               where tp."auction_id" = t."auction_id"
-                 and tp."tier_id" = t."id") as "opened"
+              where ${PLAYER_OFFERED_SQL})::int as "offered_count"
        from "tier" t
        left join "player_entry" pe
          on pe."tier_id" = t."id" and not pe."is_representative"
+        and pe."removed_at" is null
       where t."auction_id" = $1
       group by t."id"
       order by t."position" asc`,
@@ -226,7 +236,28 @@ export async function getAuctionManagementForOrganizer(
     invitations.rows.map((row) => [row.team_id, row.invited_email]),
   );
 
+  const teamStates = new Map(
+    (await loadTeamMinimumStates(db, auctionId, [])).map((state) => [
+      state.id,
+      state,
+    ]),
+  );
+  const changeable =
+    auction.status === "paused"
+      ? await db.query<ManagePlayerView>(
+          `select pe."id", pe."display_name" as "displayName",
+                  pe."tier_id" as "tierId"
+             from "player_entry" pe
+             left join "tier" t on t."id" = pe."tier_id"
+            where pe."auction_id" = $1 and ${PLAYER_CHANGEABLE_SQL}
+            order by t."position" asc nulls last, pe."display_name" asc,
+                     pe."id" asc`,
+          [auctionId],
+        )
+      : null;
+
   const teams: ManageTeamView[] = teamsResult.rows.map((team) => ({
+    budget: teamStates.get(team.id)?.budget ?? null,
     id: team.id,
     invitation: invitationByTeam.has(team.id)
       ? { email: invitationByTeam.get(team.id)! }
@@ -237,11 +268,13 @@ export async function getAuctionManagementForOrganizer(
     representative: team.representative_user_id
       ? (usersById.get(team.representative_user_id) ?? null)
       : null,
+    spentCredits: teamStates.get(team.id)?.spentCredits ?? 0,
   }));
 
   return {
     auctionId,
     canChangeConstraints: auction.status === "paused",
+    changeablePlayers: changeable?.rows ?? [],
     canManageSetup: true,
     closeMode: auction.close_mode,
     organizer: organizerRow
@@ -275,7 +308,6 @@ export async function getAuctionManagementForOrganizer(
       maxPerTeam: tier.max_per_team,
       minPerTeam: tier.min_per_team,
       offeredCount: tier.offered_count,
-      opened: tier.offered_count > 0,
       position: tier.position,
       startingPrice: tier.starting_price,
     })),

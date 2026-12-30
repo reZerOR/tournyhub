@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { RULE_LIMITS } from "@/domain/rules";
+
 export const TEAM_LIMITS = {
   nameMax: 100,
   maxTeams: 32,
@@ -12,6 +14,8 @@ export type RepresentativeType = (typeof REPRESENTATIVE_TYPES)[number];
 
 export interface Team {
   auctionId: string;
+  /** This Team's own Budget, or null when it uses the shared Budget. */
+  budgetOverride: null | number;
   color: null | string;
   createdAt: Date;
   id: string;
@@ -57,7 +61,30 @@ export const teamColorSchema = z.preprocess(
     .nullable(),
 );
 
+/**
+ * A Team's own Budget. An empty value means the Team uses the Auction's shared
+ * Budget.
+ */
+export const teamBudgetOverrideSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") return value;
+    const trimmed = value.trim();
+    if (trimmed.length === 0) return null;
+    return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+  },
+  z
+    .number("Enter the Budget as a whole number of Credits.")
+    .int("Enter the Budget as a whole number of Credits.")
+    .min(1, "Budget must be at least 1 Credit.")
+    .max(
+      RULE_LIMITS.budgetMax,
+      `Budget must be at most ${RULE_LIMITS.budgetMax.toLocaleString("en-US")} Credits.`,
+    )
+    .nullable(),
+);
+
 export const createTeamInputSchema = z.object({
+  budgetOverride: teamBudgetOverrideSchema.optional().default(null),
   color: teamColorSchema.optional().default(null),
   name: teamNameSchema,
 });
@@ -65,6 +92,8 @@ export const createTeamInputSchema = z.object({
 export type CreateTeamInput = z.input<typeof createTeamInputSchema>;
 
 export const updateTeamInputSchema = z.object({
+  /** Left out, the Team keeps the Budget it has. */
+  budgetOverride: teamBudgetOverrideSchema.optional(),
   color: teamColorSchema.optional().default(null),
   name: teamNameSchema,
 });

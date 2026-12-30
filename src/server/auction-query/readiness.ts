@@ -94,6 +94,7 @@ export async function loadReadinessInput(
   }
 
   const readinessTeams: ReadinessTeam[] = teams.map((team) => ({
+    budgetOverride: team.budgetOverride,
     id: team.id,
     name: team.name,
     preassignedByTier: preassignedByTeamTier.get(team.id) ?? {},

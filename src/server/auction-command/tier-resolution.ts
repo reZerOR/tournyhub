@@ -14,7 +14,10 @@ import {
   storeCommand,
   writeAuditEntry,
 } from "@/server/auction-command/live-command";
-import { loadRuleSet } from "@/server/auction-query/rules";
+import {
+  FIRST_OFFERED_PRICE_SQL,
+  TEAM_BUDGET_SQL,
+} from "@/server/auction-query/progress";
 import { loadTierRow } from "@/server/auction-query/tiers";
 
 export interface ResolveRemainingPlayerInput {
@@ -115,13 +118,16 @@ export async function resolveRemainingTierPlayer(
     // Verify player belongs to this tier and is not sold
     const playerResult = await client.query<{
       display_name: string;
+      first_offered_price: null | number;
       id: string;
       starting_price_override: null | number;
       tier_id: string;
     }>(
-      `select pe."id", pe."display_name", pe."starting_price_override", pe."tier_id"
+      `select pe."id", pe."display_name", pe."starting_price_override", pe."tier_id",
+              ${FIRST_OFFERED_PRICE_SQL} as first_offered_price
          from "player_entry" pe
         where pe."id" = $1 and pe."auction_id" = $2 and not pe."is_representative"
+          and pe."removed_at" is null
           and not exists (
             select 1 from "sale" s
              where s."player_entry_id" = pe."id" and s."reversed_at" is null)`,
@@ -142,6 +148,7 @@ export async function resolveRemainingTierPlayer(
       `select pe."id"
          from "player_entry" pe
         where pe."auction_id" = $1 and pe."tier_id" = $2 and not pe."is_representative"
+          and pe."removed_at" is null
           and not exists (
             select 1 from "sale" s
              where s."player_entry_id" = pe."id" and s."reversed_at" is null)`,
@@ -200,7 +207,10 @@ export async function resolveRemainingTierPlayer(
     }
 
     // Calculate sale price
-    const basePrice = player.starting_price_override ?? tier.starting_price;
+    const basePrice =
+      player.first_offered_price ??
+      player.starting_price_override ??
+      tier.starting_price;
     let finalAmount = basePrice;
     if (input.pricing === "average") {
       const avgResult = await client.query<{
@@ -223,14 +233,20 @@ export async function resolveRemainingTierPlayer(
     }
 
     // Verify team budget
-    const rules = await loadRuleSet(client, input.auctionId);
-    const budget = rules.budget ?? 0;
-    const spendResult = await client.query<{ spent: number }>(
-      `select coalesce(sum(s."amount"), 0)::int as spent
-         from "sale" s
-        where s."auction_id" = $1 and s."team_id" = $2 and s."reversed_at" is null`,
+    const spendResult = await client.query<{
+      budget: null | number;
+      spent: number;
+    }>(
+      `select ${TEAM_BUDGET_SQL} as budget,
+              coalesce((
+                select sum(s."amount") from "sale" s
+                 where s."auction_id" = $1 and s."team_id" = t."id"
+                   and s."reversed_at" is null), 0)::int as spent
+         from "team" t
+        where t."auction_id" = $1 and t."id" = $2`,
       [input.auctionId, input.teamId],
     );
+    const budget = spendResult.rows[0]?.budget ?? 0;
     const spent = spendResult.rows[0]?.spent ?? 0;
     if (budget - spent < finalAmount) {
       await client.query("rollback");

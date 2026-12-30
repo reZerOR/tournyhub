@@ -231,7 +231,7 @@ function completionProblem(
     rosterMax,
     rosterMin,
     teams: input.teams.map((team) => ({
-      budget,
+      budget: team.budgetOverride ?? budget,
       preassignedCount: team.preassignedCount,
       spent: 0,
     })),

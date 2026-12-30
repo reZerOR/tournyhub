@@ -52,7 +52,7 @@ Phone numbers are visible to all Team Representatives while the Auction is Live 
 
 ## Teams and planning
 
-An Auction supports up to 32 Teams, with 16 recommended for the free beta. Team names are unique within the Auction; logo and color are optional. Every Team begins with the same Budget and follows the same total and Tier constraints.
+An Auction supports up to 32 Teams, with 16 recommended for the free beta. Team names are unique within the Auction; logo and color are optional. Every Team follows the same total and Tier constraints and uses the shared Budget, unless the Organizer enters a custom Budget for a Team under Advanced.
 
 Calculate Teams uses Player count, preassigned Player Representatives, minimum and maximum Roster sizes, and available Tier constraints. It shows all feasible counts and a recommendation; the Organizer chooses. Generated Teams begin unnamed and without a representative.
 
@@ -79,7 +79,7 @@ Credits are positive whole-number virtual units with no cash value. Bids, prices
 
 Simple Rules provide:
 
-- Equal starting Budget
+- A shared starting Budget, which a Team's custom Budget replaces
 - Minimum and maximum total Roster size
 - One default Starting Price with optional Player overrides
 - One fixed Bid Increment
@@ -100,7 +100,7 @@ An Auction becomes Ready only when:
 
 - It has at least two uniquely named Teams.
 - Every Team has an accepted Team Representative.
-- Budgets and constraints are equal across Teams.
+- Constraints are equal across Teams.
 - Required Player data and Tier assignments are present.
 - External Player IDs are unique.
 - Prices, Budget, and Bid Increment are valid positive whole numbers.
@@ -152,12 +152,13 @@ While paused, the Organizer may:
 - **Direct Assignment**: assign a pre-registered Player from any Tier or the Unsold Pool to a Team at a custom Credit amount, bypassing the bidding flow (subject to Budget, Roster, Tier, and Legal Completion constraints)
 - Activate any unfinished Tier, even out of order
 - Replace a Team Representative
-- Add Players only to unopened Tiers
-- Increase every Team's Budget equally
+- Add Players to any Tier; a finished Tier becomes unfinished until they have been offered
+- Remove an unsold Player, or move one to another Tier
+- Increase every Team's Budget by the same amount, or raise or lower one Team's Budget
 - Change Rules that preserve completed Sales and Legal Completion
 - Transfer ownership to an eligible registered User
 
-Starting Prices do not change after bidding begins. Budgets cannot decrease or change unequally. Sold Players cannot move between Tiers, maximums cannot fall below current counts, and completed Sale records change only through Sale Reversal. Every fairness-affecting action records an immutable Audit Entry and announces the change to participants.
+A Player keeps the Starting Price of the first offer, even after moving to another Tier; a Player never offered takes the new Tier's price. A Budget cannot fall below what the Team has spent plus a leading Bid it holds. The Active Player, sold Players, Player Representatives, and Final Unsold Players cannot be removed or moved, maximums cannot fall below current counts, and completed Sale records change only through Sale Reversal. Every fairness-affecting action records an immutable Audit Entry and announces the change to participants.
 
 ## Completion, cancellation, copying, and deletion
 

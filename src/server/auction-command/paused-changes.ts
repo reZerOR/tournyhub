@@ -12,14 +12,20 @@ import {
   cancelAuctionInputSchema,
   changeConstraintsInputSchema,
   increaseBudgetInputSchema,
+  movePausedPlayerInputSchema,
+  removePausedPlayerInputSchema,
   replaceRepresentativeInputSchema,
+  setTeamBudgetInputSchema,
   transferOwnershipInputSchema,
 } from "@/domain/paused-changes";
 import {
   PLAYER_ENTRY_LIMITS,
   playerEntryInputSchema,
 } from "@/domain/player-entry";
-import { auctionKeepsLegalCompletion } from "@/server/auction-command/legal-completion-check";
+import {
+  loadLeadingBid,
+  pausedChangeKeepsLegalCompletion,
+} from "@/server/auction-command/legal-completion-check";
 import {
   bumpRevision,
   findStoredCommand,
@@ -32,8 +38,8 @@ import {
 } from "@/server/auction-command/live-command";
 import { markAuctionDraft } from "@/server/auction-command/lock-editable-auction";
 import {
-  loadOpenedTierIds,
   loadTeamMinimumStates,
+  PLAYER_CHANGEABLE_SQL,
 } from "@/server/auction-query/progress";
 import { loadRuleSet } from "@/server/auction-query/rules";
 import { loadTiers } from "@/server/auction-query/tiers";
@@ -287,7 +293,7 @@ export async function replaceTeamRepresentative(
     if (parsed.playerEntryId) {
       const entry = await client.query<{ team_id: null | string }>(
         `select "team_id" from "player_entry"
-          where "id" = $1 and "auction_id" = $2`,
+          where "id" = $1 and "auction_id" = $2 and "removed_at" is null`,
         [parsed.playerEntryId, input.auctionId],
       );
       if (
@@ -355,7 +361,7 @@ export async function replaceTeamRepresentative(
 
     if (
       auction.status === "paused" &&
-      !(await auctionKeepsLegalCompletion(client, {
+      !(await pausedChangeKeepsLegalCompletion(client, {
         auctionId: input.auctionId,
         rulesMode: auction.rulesMode,
       }))
@@ -493,13 +499,14 @@ export interface IncreaseBudgetCommandInput extends ManageCommandInput {
 
 export interface BudgetIncreaseResult {
   amount: number;
+  /** The shared Budget after the increase. */
   budget: number;
 }
 
 /**
  * Increases every Team's Budget by the same whole-number amount while the
- * Auction is Paused. A Budget can never be decreased or changed for one Team
- * alone, so no Team is advantaged by a correction.
+ * Auction is Paused. A Team with its own Budget gets the same increase, so the
+ * difference between Teams does not change.
  */
 export async function increaseTeamBudgets(
   pool: Pool,
@@ -530,18 +537,138 @@ export async function increaseTeamBudgets(
       return reject("auction_not_editable", auction.revision);
     }
 
+    const ownBudgets = await client.query(
+      `update "team"
+          set "budget_override" = "budget_override" + $2, "updated_at" = now()
+        where "auction_id" = $1 and "budget_override" is not null`,
+      [input.auctionId, parsed.amount],
+    );
+
     const result: BudgetIncreaseResult = {
       amount: parsed.amount,
       budget: updated.rows[0]!.budget,
     };
     const revision = await commitChange(client, {
       actorUserId: input.actorUserId,
-      announcement: `Every Team's Budget increased by ${parsed.amount} Credits to ${updated.rows[0]!.budget}.`,
+      announcement: ownBudgets.rowCount
+        ? `Every Team's Budget increased by ${parsed.amount} Credits.`
+        : `Every Team's Budget increased by ${parsed.amount} Credits to ${result.budget}.`,
       auction,
       auctionId: input.auctionId,
       commandId: input.commandId,
       details: { amount: result.amount, budget: result.budget },
       kind: "increase_budget",
+      reason,
+      result,
+    });
+    await client.query("commit");
+    return { result, revision, status: "accepted" };
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export interface SetTeamBudgetCommandInput extends ManageCommandInput {
+  budget: number | string;
+  teamId: string;
+}
+
+export interface TeamBudgetResult {
+  budget: number;
+  previousBudget: number;
+  teamId: string;
+}
+
+/**
+ * Raises or lowers one Team's Budget while the Auction is Paused. The new
+ * Budget must cover what the Team has already spent and any leading Bid it
+ * holds, and lowering it must leave a Legal Completion. Every participant sees
+ * the old and the new amount.
+ */
+export async function setTeamBudget(
+  pool: Pool,
+  input: SetTeamBudgetCommandInput,
+): Promise<LiveCommandOutcome<TeamBudgetResult>> {
+  const parsed = setTeamBudgetInputSchema.parse(input);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const opened = await openManage<TeamBudgetResult>(client, input, [
+      "paused",
+    ]);
+    if ("failure" in opened) {
+      await client.query("rollback");
+      return opened.failure;
+    }
+    const { auction, reason } = opened;
+
+    const team = await client.query<{ name: null | string }>(
+      `select "name" from "team" where "id" = $1 and "auction_id" = $2`,
+      [parsed.teamId, input.auctionId],
+    );
+    const states = await loadTeamMinimumStates(client, input.auctionId, []);
+    const state = states.find((candidate) => candidate.id === parsed.teamId);
+    if (!team.rowCount || !state) {
+      await client.query("rollback");
+      return reject("team_not_in_auction", auction.revision);
+    }
+    if (state.budget === null) {
+      await client.query("rollback");
+      return reject("auction_not_editable", auction.revision);
+    }
+    if (state.budget === parsed.budget) {
+      await client.query("rollback");
+      return reject("nothing_changed", auction.revision);
+    }
+
+    const leading = await loadLeadingBid(client, input.auctionId);
+    const committed =
+      state.spentCredits +
+      (leading?.teamId === parsed.teamId ? leading.amount : 0);
+    if (parsed.budget < committed) {
+      await client.query("rollback");
+      return reject("budget_below_spent", auction.revision);
+    }
+
+    // A Team back on the shared amount needs no Budget of its own.
+    await client.query(
+      `update "team"
+          set "budget_override" = nullif($3::integer, (
+                select "budget" from "auction_rule_set"
+                 where "auction_id" = $2)),
+              "updated_at" = now()
+        where "id" = $1 and "auction_id" = $2`,
+      [parsed.teamId, input.auctionId, parsed.budget],
+    );
+
+    // More Credits can never break a Legal Completion, only fewer can.
+    if (
+      parsed.budget < state.budget &&
+      !(await pausedChangeKeepsLegalCompletion(client, {
+        auctionId: input.auctionId,
+        rulesMode: auction.rulesMode,
+      }))
+    ) {
+      await client.query("rollback");
+      return reject("no_legal_completion", auction.revision);
+    }
+
+    const result: TeamBudgetResult = {
+      budget: parsed.budget,
+      previousBudget: state.budget,
+      teamId: parsed.teamId,
+    };
+    const revision = await commitChange(client, {
+      actorUserId: input.actorUserId,
+      announcement: `The Organizer changed the ${team.rows[0]!.name ?? "Team"} Budget from ${state.budget} to ${parsed.budget} Credits.`,
+      auction,
+      auctionId: input.auctionId,
+      commandId: input.commandId,
+      details: { ...result },
+      kind: "set_team_budget",
       reason,
       result,
     });
@@ -573,9 +700,10 @@ export interface AddedPlayersResult {
 
 /**
  * Adds Player Entries to a running Auction while it is Paused. Under Tiered
- * Rules a Player may only join a Tier that has not been offered yet, so current
- * and completed Tier outcomes stay stable, and a Starting Price can never be
- * supplied here because bidding has already begun.
+ * Rules a Player may join any Tier. Joining a finished Tier makes it unfinished
+ * again, so the Auction cannot complete until the new Player has been offered.
+ * A Starting Price can never be supplied here because bidding has already
+ * begun.
  */
 export async function addPausedPlayerEntries(
   pool: Pool,
@@ -612,15 +740,10 @@ export async function addPausedPlayerEntries(
     let chosenTierId: null | string = null;
 
     if (tiered) {
-      const openedTierIds = await loadOpenedTierIds(client, input.auctionId);
       for (const player of parsed.players) {
         if (!player.tierId || !tierIds.has(player.tierId)) {
           await client.query("rollback");
           return reject("tier_not_in_auction", auction.revision);
-        }
-        if (openedTierIds.has(player.tierId)) {
-          await client.query("rollback");
-          return reject("tier_already_opened", auction.revision);
         }
       }
       chosenTierId = parsed.players[0]!.tierId ?? null;
@@ -697,6 +820,218 @@ export async function addPausedPlayerEntries(
         tierId: chosenTierId,
       },
       kind: "add_players",
+      reason,
+      result,
+    });
+    await client.query("commit");
+    return { result, revision, status: "accepted" };
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+interface ChangeablePlayerRow {
+  display_name: string;
+  tier_id: null | string;
+}
+
+/**
+ * The Player a Paused change may remove or move to another Tier, or null: not
+ * on offer, not on a Roster, and not Final Unsold.
+ */
+async function loadChangeablePlayer(
+  client: PoolClient,
+  auctionId: string,
+  playerEntryId: string,
+): Promise<ChangeablePlayerRow | null> {
+  const result = await client.query<ChangeablePlayerRow>(
+    `select pe."display_name", pe."tier_id" from "player_entry" pe
+      where pe."id" = $1 and pe."auction_id" = $2
+        and ${PLAYER_CHANGEABLE_SQL}`,
+    [playerEntryId, auctionId],
+  );
+  return result.rows[0] ?? null;
+}
+
+export interface RemovePausedPlayerCommandInput extends ManageCommandInput {
+  playerEntryId: string;
+}
+
+export interface RemovedPlayerResult {
+  playerEntryId: string;
+}
+
+/**
+ * Removes an unsold Player from a Paused Auction. The Player Entry is marked
+ * rather than deleted, because its Presentations and Bids are immutable
+ * history. It leaves the queue and the Unsold Pool and is never offered again.
+ */
+export async function removePausedPlayerEntry(
+  pool: Pool,
+  input: RemovePausedPlayerCommandInput,
+): Promise<LiveCommandOutcome<RemovedPlayerResult>> {
+  const parsed = removePausedPlayerInputSchema.parse(input);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const opened = await openManage<RemovedPlayerResult>(client, input, [
+      "paused",
+    ]);
+    if ("failure" in opened) {
+      await client.query("rollback");
+      return opened.failure;
+    }
+    const { auction, reason } = opened;
+
+    const player = await loadChangeablePlayer(
+      client,
+      input.auctionId,
+      parsed.playerEntryId,
+    );
+    if (!player) {
+      await client.query("rollback");
+      return reject("player_entry_unavailable", auction.revision);
+    }
+
+    await client.query(
+      `update "player_entry"
+          set "removed_at" = now(), "updated_at" = now()
+        where "id" = $1 and "auction_id" = $2`,
+      [parsed.playerEntryId, input.auctionId],
+    );
+    await client.query(
+      `update "unsold_membership"
+          set "resolved_at" = now(), "resolution" = 'removed'
+        where "player_entry_id" = $1 and "resolved_at" is null`,
+      [parsed.playerEntryId],
+    );
+
+    if (
+      !(await pausedChangeKeepsLegalCompletion(client, {
+        auctionId: input.auctionId,
+        rulesMode: auction.rulesMode,
+      }))
+    ) {
+      await client.query("rollback");
+      return reject("no_legal_completion", auction.revision);
+    }
+
+    const result: RemovedPlayerResult = {
+      playerEntryId: parsed.playerEntryId,
+    };
+    const revision = await commitChange(client, {
+      actorUserId: input.actorUserId,
+      announcement: `${player.display_name} was removed from the Auction.`,
+      auction,
+      auctionId: input.auctionId,
+      commandId: input.commandId,
+      details: {
+        displayName: player.display_name,
+        playerEntryId: parsed.playerEntryId,
+        tierId: player.tier_id,
+      },
+      kind: "remove_player",
+      reason,
+      result,
+    });
+    await client.query("commit");
+    return { result, revision, status: "accepted" };
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export interface MovePausedPlayerCommandInput extends ManageCommandInput {
+  playerEntryId: string;
+  tierId: string;
+}
+
+export interface MovedPlayerResult {
+  playerEntryId: string;
+  previousTierId: null | string;
+  tierId: string;
+}
+
+/**
+ * Moves an unsold Player to another Tier of a Paused Auction. A Player never
+ * offered takes the new Tier's Starting Price; a Player already offered keeps
+ * the price of that first offer. Past Presentations keep the Tier they had.
+ */
+export async function movePausedPlayerTier(
+  pool: Pool,
+  input: MovePausedPlayerCommandInput,
+): Promise<LiveCommandOutcome<MovedPlayerResult>> {
+  const parsed = movePausedPlayerInputSchema.parse(input);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const opened = await openManage<MovedPlayerResult>(client, input, [
+      "paused",
+    ]);
+    if ("failure" in opened) {
+      await client.query("rollback");
+      return opened.failure;
+    }
+    const { auction, reason } = opened;
+
+    const tiers =
+      auction.rulesMode === "tiered"
+        ? await loadTiers(client, input.auctionId)
+        : [];
+    const tier = tiers.find((candidate) => candidate.id === parsed.tierId);
+    if (!tier) {
+      await client.query("rollback");
+      return reject("tier_not_in_auction", auction.revision);
+    }
+    const player = await loadChangeablePlayer(
+      client,
+      input.auctionId,
+      parsed.playerEntryId,
+    );
+    if (!player) {
+      await client.query("rollback");
+      return reject("player_entry_unavailable", auction.revision);
+    }
+    if (player.tier_id === tier.id) {
+      await client.query("rollback");
+      return reject("nothing_changed", auction.revision);
+    }
+
+    await client.query(
+      `update "player_entry" set "tier_id" = $3, "updated_at" = now()
+        where "id" = $1 and "auction_id" = $2`,
+      [parsed.playerEntryId, input.auctionId, tier.id],
+    );
+
+    if (
+      !(await pausedChangeKeepsLegalCompletion(client, {
+        auctionId: input.auctionId,
+        rulesMode: auction.rulesMode,
+      }))
+    ) {
+      await client.query("rollback");
+      return reject("no_legal_completion", auction.revision);
+    }
+
+    const result: MovedPlayerResult = {
+      playerEntryId: parsed.playerEntryId,
+      previousTierId: player.tier_id,
+      tierId: tier.id,
+    };
+    const revision = await commitChange(client, {
+      actorUserId: input.actorUserId,
+      announcement: `${player.display_name} moved to the ${tier.label} Tier.`,
+      auction,
+      auctionId: input.auctionId,
+      commandId: input.commandId,
+      details: { ...result },
+      kind: "move_player_tier",
       reason,
       result,
     });
@@ -818,7 +1153,7 @@ export async function changePausedConstraints(
     }
 
     if (
-      !(await auctionKeepsLegalCompletion(client, {
+      !(await pausedChangeKeepsLegalCompletion(client, {
         auctionId: input.auctionId,
         rulesMode: auction.rulesMode,
       }))

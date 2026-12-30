@@ -7,7 +7,29 @@ import type { Queryable } from "@/server/database/queryable";
  * report and the decisions made from them come from one consistent snapshot.
  */
 
+/**
+ * The Budget of the Team in the `t` row: its own Budget when the Organizer gave
+ * it one, otherwise the Auction's shared Budget. Every read of a Team's Budget
+ * uses this, so two views can never disagree about it.
+ */
+export const TEAM_BUDGET_SQL = `coalesce(t."budget_override", (
+  select budget_rules."budget" from "auction_rule_set" budget_rules
+   where budget_rules."auction_id" = t."auction_id"))`;
+
+/**
+ * The Starting Price of the first Presentation of the Player in the `pe` row,
+ * or null for a Player never offered. Every reoffer keeps this price, even
+ * after the Player moves to another Tier.
+ */
+export const FIRST_OFFERED_PRICE_SQL = `(
+  select first_offer."starting_price" from "player_presentation" first_offer
+   where first_offer."player_entry_id" = pe."id"
+   order by first_offer."opened_at" asc, first_offer."created_at" asc
+   limit 1)`;
+
 export interface TeamMinimumState {
+  /** This Team's Budget, or null while the Rules are incomplete. */
+  budget: null | number;
   id: string;
   /** Every Player on the Roster: Player Representatives and accepted Sales. */
   rosterCount: number;
@@ -19,6 +41,7 @@ export interface TeamMinimumState {
 
 /** One Team as `TEAM_MINIMUM_STATES_SQL` returns it. */
 export interface TeamMinimumStateRow {
+  budget: null | number;
   id: string;
   spent: number;
   /** Roster counts per Tier; a Player without a Tier has a null `tierId`. */
@@ -32,6 +55,7 @@ export interface TeamMinimumStateRow {
  */
 export const TEAM_MINIMUM_STATES_SQL = `
   select t."id",
+         ${TEAM_BUDGET_SQL} as "budget",
          coalesce((
            select sum(s."amount") from "sale" s
             where s."auction_id" = $1 and s."team_id" = t."id"
@@ -72,7 +96,13 @@ export function toTeamMinimumStates(
       const index = tierId ? tierIndexById.get(tierId) : undefined;
       if (index !== undefined) tierCounts[index]! += count;
     }
-    return { id: row.id, rosterCount, spentCredits: row.spent, tierCounts };
+    return {
+      budget: row.budget,
+      id: row.id,
+      rosterCount,
+      spentCredits: row.spent,
+      tierCounts,
+    };
   });
 }
 
@@ -113,6 +143,25 @@ export const PLAYER_OFFERED_SQL = `(
     select 1 from "sale" s
      where s."player_entry_id" = pe."id" and s."reversed_at" is null))`;
 
+/**
+ * Whether the Player in the `pe` row may still be removed or moved to another
+ * Tier while Paused: not a Player Representative, not on offer, not sold, and
+ * not Final Unsold.
+ */
+export const PLAYER_CHANGEABLE_SQL = `(
+  not pe."is_representative"
+  and pe."removed_at" is null
+  and not exists (
+    select 1 from "player_presentation" pp
+     where pp."player_entry_id" = pe."id"
+       and pp."state" in ('open', 'closing'))
+  and not exists (
+    select 1 from "sale" s
+     where s."player_entry_id" = pe."id" and s."reversed_at" is null)
+  and not exists (
+    select 1 from "unsold_membership" um
+     where um."player_entry_id" = pe."id" and um."resolved_at" is not null))`;
+
 /** How far each Tier has progressed. */
 export async function loadTierProgress(
   db: Queryable,
@@ -128,30 +177,13 @@ export async function loadTierProgress(
        from "tier" t
        left join "player_entry" pe
          on pe."tier_id" = t."id" and not pe."is_representative"
+        and pe."removed_at" is null
       where t."auction_id" = $1
       group by t."id", t."label", t."position"
       order by t."position" asc`,
     [auctionId],
   );
   return result.rows;
-}
-
-/**
- * The Tiers that have been opened: a Player in them has been presented at
- * least once, whatever the Presentation's current state. Once a Tier is opened
- * its Player pool is stable, so no Player may be added to it after the Auction
- * starts.
- */
-export async function loadOpenedTierIds(
-  db: Queryable,
-  auctionId: string,
-): Promise<Set<string>> {
-  const result = await db.query<{ tier_id: string }>(
-    `select distinct "tier_id" from "player_presentation"
-      where "auction_id" = $1 and "tier_id" is not null`,
-    [auctionId],
-  );
-  return new Set(result.rows.map((row) => row.tier_id));
 }
 
 /**
@@ -167,6 +199,7 @@ export async function countUnresolvedBiddablePlayers(
     `select count(*)::int as count
        from "player_entry" pe
       where pe."auction_id" = $1 and not pe."is_representative"
+        and pe."removed_at" is null
         and not exists (
           select 1 from "player_presentation" pp
            where pp."player_entry_id" = pe."id"

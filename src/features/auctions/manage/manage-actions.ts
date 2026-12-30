@@ -11,7 +11,10 @@ import {
   changePausedConstraints,
   increaseTeamBudgets,
   ManageError,
+  movePausedPlayerTier,
+  removePausedPlayerEntry,
   replaceTeamRepresentative,
+  setTeamBudget,
   transferOwnership,
 } from "@/server/auction-command/paused-changes";
 import {
@@ -219,6 +222,104 @@ export async function addPlayersAction(
       reason: input.reason,
     });
     return settle(auctionId, userId, outcome, "Player Entries added.");
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function setTeamBudgetAction(
+  auctionId: string,
+  input: { budget: string; reason: string; teamId: string },
+): Promise<ManageResult> {
+  const userId = await actor();
+  if (!userId) return { message: "Sign in to continue.", status: "error" };
+  try {
+    const management = await getAuctionManagementForOrganizer(
+      getPool(),
+      userId,
+      auctionId,
+    );
+    if (!management) {
+      return {
+        message: "This Auction is not yours to manage.",
+        status: "error",
+      };
+    }
+    const outcome = await setTeamBudget(getPool(), {
+      actorUserId: userId,
+      auctionId,
+      commandId: randomUUID(),
+      expectedRevision: management.revision,
+      reason: input.reason,
+      budget: input.budget,
+      teamId: input.teamId,
+    });
+    return settle(auctionId, userId, outcome, "Team Budget changed.");
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function removePlayerAction(
+  auctionId: string,
+  input: { playerEntryId: string; reason: string },
+): Promise<ManageResult> {
+  const userId = await actor();
+  if (!userId) return { message: "Sign in to continue.", status: "error" };
+  try {
+    const management = await getAuctionManagementForOrganizer(
+      getPool(),
+      userId,
+      auctionId,
+    );
+    if (!management) {
+      return {
+        message: "This Auction is not yours to manage.",
+        status: "error",
+      };
+    }
+    const outcome = await removePausedPlayerEntry(getPool(), {
+      actorUserId: userId,
+      auctionId,
+      commandId: randomUUID(),
+      expectedRevision: management.revision,
+      reason: input.reason,
+      playerEntryId: input.playerEntryId,
+    });
+    return settle(auctionId, userId, outcome, "Player removed.");
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function movePlayerTierAction(
+  auctionId: string,
+  input: { playerEntryId: string; reason: string; tierId: string },
+): Promise<ManageResult> {
+  const userId = await actor();
+  if (!userId) return { message: "Sign in to continue.", status: "error" };
+  try {
+    const management = await getAuctionManagementForOrganizer(
+      getPool(),
+      userId,
+      auctionId,
+    );
+    if (!management) {
+      return {
+        message: "This Auction is not yours to manage.",
+        status: "error",
+      };
+    }
+    const outcome = await movePausedPlayerTier(getPool(), {
+      actorUserId: userId,
+      auctionId,
+      commandId: randomUUID(),
+      expectedRevision: management.revision,
+      reason: input.reason,
+      playerEntryId: input.playerEntryId,
+      tierId: input.tierId,
+    });
+    return settle(auctionId, userId, outcome, "Player moved.");
   } catch (error) {
     return failure(error);
   }

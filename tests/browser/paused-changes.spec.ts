@@ -119,3 +119,56 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
     await setup.dispose();
   }
 });
+
+test("changes one Team's Budget and removes a Player while Paused", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const setup = await setupLiveAuction(browser, page, {
+    players: ["Alice", "Bob", "Carol", "Dave", "Erin"],
+    title: "Team Budget Auction",
+  });
+
+  try {
+    await page.getByRole("button", { name: "Pause Auction" }).click();
+    await expect(pausedCover(page)).toBeVisible();
+    await page.getByRole("link", { name: "Manage Changes" }).click();
+    await expect(page).toHaveURL(/\/manage$/);
+    await page.getByLabel("Reason for this change").fill("Agreed by Teams");
+
+    const redsBudget = page.getByLabel("Reds Budget", { exact: true });
+    const changeReds = page.getByRole("button", { name: "Change Reds Budget" });
+    await redsBudget.fill("140");
+    await changeReds.click();
+    await expect(page.getByText("Team Budget changed.")).toBeVisible();
+
+    // The other participants see the raise without a reload.
+    const redsOnBluesPage = setup.bluesRepPage
+      .getByRole("region", { name: "Team Rosters" })
+      .getByRole("listitem", { exact: true, name: "Reds" });
+    await expect(redsOnBluesPage).toContainText("140", { timeout: 20_000 });
+
+    await redsBudget.fill("60");
+    await changeReds.click();
+    await expect(redsOnBluesPage).toContainText("60", { timeout: 20_000 });
+
+    // Lower than the one Player the Reds still need is refused.
+    await redsBudget.fill("5");
+    await changeReds.click();
+    await expect(page.getByText(/no Legal Completion/)).toBeVisible();
+
+    const unsold = page.getByRole("list", { name: "Unsold Players" });
+    await expect(unsold.getByRole("listitem")).toHaveCount(3);
+    await page.getByLabel("Find a Player").fill("erin");
+    await page.getByRole("button", { name: "Remove Erin" }).click();
+    await expect(page.getByText("Player removed.")).toBeVisible();
+    await expect(
+      page.getByText("No unsold Player matches that name."),
+    ).toBeVisible();
+    await page.getByLabel("Find a Player").fill("");
+    await expect(unsold.getByRole("listitem")).toHaveCount(2);
+  } finally {
+    await setup.dispose();
+  }
+});

@@ -18,7 +18,8 @@ export const MANAGE_REJECTION_REASONS = [
   "reason_required",
   "team_not_in_auction",
   "tier_not_in_auction",
-  "tier_already_opened",
+  "budget_below_spent",
+  "nothing_changed",
   "representative_not_registered",
   "representative_email_unverified",
   "organizer_cannot_represent",
@@ -38,12 +39,15 @@ export const MANAGE_REJECTION_MESSAGES: Record<ManageRejectionReason, string> =
     auction_cancelled: "This Auction is cancelled and read-only.",
     auction_not_editable:
       "A representative or the Organizer can only change while the Auction is a Draft, Ready, or Paused.",
+    budget_below_spent:
+      "A Budget cannot be lower than what the Team has already spent, including its leading Bid.",
     auction_not_paused: "Pause the Auction before this change.",
     invalid_amount: "Enter a whole number of at least 1 Credit.",
     maximum_below_current_count:
       "A maximum cannot be lowered below what a Team already holds.",
     no_legal_completion:
       "That change would leave no Legal Completion. Resolve the Auction first.",
+    nothing_changed: "That is already the current value.",
     not_organizer: "Only the Organizer can do that.",
     organizer_cannot_represent:
       "The Organizer cannot represent a Team in their own Auction.",
@@ -58,8 +62,6 @@ export const MANAGE_REJECTION_MESSAGES: Record<ManageRejectionReason, string> =
       "That email does not belong to a registered, verified User.",
     stale_revision: "The Auction changed. Refresh before continuing.",
     team_not_in_auction: "That Team is not in this Auction.",
-    tier_already_opened:
-      "Players can only be added to a Tier that has not been offered yet.",
     tier_not_in_auction: "That Tier is not in this Auction.",
     user_already_represents:
       "That User already represents another Team in this Auction.",
@@ -73,7 +75,10 @@ export const MANAGE_STATUSES = ["draft", "ready", "paused"] as const;
 /** The managed changes that require the Auction to be Paused. */
 export const PAUSED_ONLY_CHANGES = [
   "increase_budget",
+  "set_team_budget",
   "add_players",
+  "remove_player",
+  "move_player_tier",
   "change_constraints",
   "cancel_auction",
 ] as const;
@@ -104,13 +109,31 @@ const wholeCredits = z.preprocess(
     ),
 );
 
-/** A permanent, equally applied increase to every Team's Budget. */
+/** An increase of the same amount to every Team's Budget. */
 export const increaseBudgetInputSchema = z.object({
   amount: wholeCredits,
   reason: reasonSchema,
 });
 
 export type IncreaseBudgetInput = z.input<typeof increaseBudgetInputSchema>;
+
+/** One Team's new Budget, higher or lower than before. */
+export const setTeamBudgetInputSchema = z.object({
+  budget: wholeCredits,
+  reason: reasonSchema,
+  teamId: z.uuid(),
+});
+
+export const removePausedPlayerInputSchema = z.object({
+  playerEntryId: z.uuid(),
+  reason: reasonSchema,
+});
+
+export const movePausedPlayerInputSchema = z.object({
+  playerEntryId: z.uuid(),
+  reason: reasonSchema,
+  tierId: z.uuid("Choose a Tier."),
+});
 
 const optionalPositiveInteger = z.preprocess((value) => {
   if (value === "" || value === null || value === undefined) return undefined;

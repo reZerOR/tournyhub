@@ -110,6 +110,44 @@ test("sells a whole Tier directly, then opens any other Tier while Paused", asyn
   await expect(activePlayerCard(page)).toContainText("Bronze");
 });
 
+test("moves an unsold Player and adds one to an opened Tier while Paused", async ({
+  page,
+}) => {
+  await signIn(page, uniqueEmail("tier-move"));
+  await createDraftAuction(page, {
+    rulesMode: "Tiered Rules",
+    title: "Tier Move Auction",
+  });
+  const auctionId = new URL(page.url()).pathname.split("/")[3]!;
+  await startTieredAuction(auctionId);
+  await page.goto(`/app/auctions/${auctionId}/live`);
+
+  // Offering a Gold Player opens that Tier.
+  await page.getByRole("button", { name: "Draw Player" }).click();
+  await expect(activePlayerCard(page)).toContainText("Gold");
+  await page.getByRole("button", { name: "Pause Auction" }).click();
+  await expect(pausedCover(page)).toBeVisible();
+
+  await page.getByRole("link", { name: "Manage Changes" }).click();
+  await page.getByLabel("Reason for this change").fill("Wrong Tier");
+  await page.getByLabel("Tier for Bronze 1").selectOption("Gold");
+  await page
+    .getByRole("button", { exact: true, name: "Move Bronze 1" })
+    .click();
+  await expect(page.getByText("Player moved.")).toBeVisible();
+
+  await page.getByLabel("Display name").fill("Late Gold");
+  await page.getByRole("combobox", { exact: true, name: "Tier" }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "Gold" }).click();
+  await page.getByRole("button", { name: "Add Player" }).click();
+  await expect(page.getByText("Player Entries added.")).toBeVisible();
+
+  await page.goto(`/app/auctions/${auctionId}/live`);
+  const gold = page.getByRole("list", { exact: true, name: "Gold" });
+  await expect(gold.getByRole("button", { name: /^Bronze 1/ })).toBeVisible();
+  await expect(gold.getByRole("button", { name: /^Late Gold/ })).toBeVisible();
+});
+
 test("shows the details the Organizer chose beside every Player's name", async ({
   page,
 }) => {

@@ -1,4 +1,5 @@
 import type { LivePlayerSummary } from "@/domain/live";
+import { FIRST_OFFERED_PRICE_SQL } from "@/server/auction-query/progress";
 import type { Queryable } from "@/server/database/queryable";
 
 /** Internal read model. Call only after live Auction membership is authorized. */
@@ -22,7 +23,7 @@ export async function loadLivePlayers(
             end as "status",
             case when pe."is_representative" then pe."team_id" else s."team_id" end as "teamId",
             s."amount",
-            coalesce(pe."starting_price_override",
+            coalesce(${FIRST_OFFERED_PRICE_SQL}, pe."starting_price_override",
                      case when a."rules_mode" = 'tiered' then t."starting_price" end,
                      ars."default_starting_price", 0) as "startingPrice"
        from "player_entry" pe
@@ -31,7 +32,7 @@ export async function loadLivePlayers(
        left join "tier" t on t."id" = pe."tier_id"
        left join "sale" s on s."player_entry_id" = pe."id" and s."reversed_at" is null
        left join "unsold_membership" um on um."player_entry_id" = pe."id"
-      where pe."auction_id" = $1
+      where pe."auction_id" = $1 and pe."removed_at" is null
       order by t."position" asc nulls last, pe."display_name" asc, pe."id" asc`,
     [auctionId],
   );

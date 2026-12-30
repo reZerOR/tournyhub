@@ -34,22 +34,31 @@ import {
   updateTeamAction,
   type RosterRangeResult,
 } from "@/features/auctions/setup/team-actions";
+import { TeamBudgetField } from "@/features/auctions/setup/team-budget-field";
 import { TeamColorInput } from "@/features/auctions/setup/team-color-input";
 import { TeamTable } from "@/features/auctions/setup/team-table";
 import type { SerializedTeam } from "@/features/auctions/setup/serialize-team";
 
 interface TeamFormValues {
+  budgetOverride: string;
   color: string;
   name: string;
 }
 
-const EMPTY_TEAM: TeamFormValues = { color: "", name: "" };
+const EMPTY_TEAM: TeamFormValues = {
+  budgetOverride: "",
+  color: "",
+  name: "",
+};
 
 export function TeamsEditor({
   auctionId,
+  sharedBudget,
   teams: initialTeams,
 }: {
   auctionId: string;
+  /** The Rules' Budget, or null before the Organizer enters one. */
+  sharedBudget: null | number;
   teams: SerializedTeam[];
 }) {
   const [teams, setTeams] = useState(initialTeams);
@@ -116,6 +125,7 @@ export function TeamsEditor({
   function openEditModal(team: SerializedTeam) {
     setEditingId(team.id);
     setEditing({
+      budgetOverride: team.budgetOverride?.toString() ?? "",
       color: team.color ?? "",
       name: team.name ?? "",
     });
@@ -306,6 +316,7 @@ export function TeamsEditor({
             onRemoveLogoClick={removeLogo}
             onUploadLogoSubmit={uploadLogo}
             pending={pending}
+            sharedBudget={sharedBudget}
             teams={teams}
           />
         </StationGroup>
@@ -352,6 +363,15 @@ export function TeamsEditor({
                 />
               </Field>
 
+              <TeamBudgetField
+                id="new-team-budget"
+                onChange={(budgetOverride) =>
+                  setNewTeam((previous) => ({ ...previous, budgetOverride }))
+                }
+                sharedBudget={sharedBudget}
+                value={newTeam.budgetOverride}
+              />
+
               {addError && (
                 <Alert variant="destructive">
                   <AlertTitle>Error</AlertTitle>
@@ -391,7 +411,7 @@ export function TeamsEditor({
           <DialogHeader>
             <DialogTitle>Edit Team</DialogTitle>
             <DialogDescription>
-              Update name and color for {editing.name || "this team"}.
+              Update name, color, and Budget for {editing.name || "this team"}.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveTeam}>
@@ -425,6 +445,15 @@ export function TeamsEditor({
                   value={editing.color}
                 />
               </Field>
+
+              <TeamBudgetField
+                id="edit-team-budget"
+                onChange={(budgetOverride) =>
+                  setEditing((previous) => ({ ...previous, budgetOverride }))
+                }
+                sharedBudget={sharedBudget}
+                value={editing.budgetOverride}
+              />
 
               {editingError && (
                 <Alert variant="destructive">

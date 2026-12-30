@@ -86,6 +86,7 @@ export async function loadEligiblePlayers(
        ) first_presentation on true
       where pe."auction_id" = $1
         and not pe."is_representative"
+        and pe."removed_at" is null
         and not exists (
           select 1 from "player_presentation" pp
            where pp."player_entry_id" = pe."id"

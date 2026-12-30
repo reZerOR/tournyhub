@@ -13,6 +13,10 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -25,13 +29,18 @@ import {
   cancelAuctionAction,
   changeConstraintsAction,
   increaseBudgetAction,
+  movePlayerTierAction,
+  removePlayerAction,
   replaceRepresentativeAction,
+  setTeamBudgetAction,
   transferOwnershipAction,
   type ManageResult,
 } from "@/features/auctions/manage/manage-actions";
 import type {
   AuctionManagement,
+  ManagePlayerView,
   ManageTeamView,
+  ManageTierView,
 } from "@/server/auction-query/manage";
 
 function text(value: null | number | undefined): string {
@@ -177,6 +186,202 @@ function RepresentativeRow({
   );
 }
 
+function TeamBudgetRow({
+  disabled,
+  onSubmit,
+  team,
+}: {
+  disabled: boolean;
+  onSubmit: (budget: string) => void;
+  team: ManageTeamView;
+}) {
+  const [budget, setBudget] = useState(text(team.budget));
+  const name = team.name ?? "Unnamed Team";
+  return (
+    <li className="flex flex-wrap items-end justify-between gap-3 border-b py-3 last:border-0">
+      <div className="flex flex-col gap-1">
+        <span className="font-medium">{name}</span>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          Spent {team.spentCredits.toLocaleString("en-US")} · Remaining{" "}
+          {((team.budget ?? 0) - team.spentCredits).toLocaleString("en-US")}
+        </span>
+      </div>
+      <form
+        className="flex items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit(budget);
+        }}
+      >
+        <Field className="max-w-40">
+          <FieldLabel htmlFor={`manage-team-budget-${team.id}`}>
+            {name} Budget
+          </FieldLabel>
+          <Input
+            id={`manage-team-budget-${team.id}`}
+            inputMode="numeric"
+            onChange={(event) => setBudget(event.target.value)}
+            value={budget}
+          />
+        </Field>
+        <Button
+          aria-label={`Change ${name} Budget`}
+          disabled={
+            disabled ||
+            budget.trim() === "" ||
+            budget.trim() === text(team.budget)
+          }
+          type="submit"
+          variant="secondary"
+        >
+          Change
+        </Button>
+      </form>
+    </li>
+  );
+}
+
+function PlayerRow({
+  disabled,
+  onMove,
+  onRemove,
+  player,
+  tiers,
+}: {
+  disabled: boolean;
+  onMove: (playerEntryId: string, tierId: string) => void;
+  onRemove: (playerEntryId: string) => void;
+  player: ManagePlayerView;
+  tiers: ManageTierView[];
+}) {
+  const [tierId, setTierId] = useState(player.tierId ?? "");
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 border-b py-3 last:border-0">
+      <span className="font-medium">{player.displayName}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        {tiers.length > 0 && (
+          <>
+            <NativeSelect
+              aria-label={`Tier for ${player.displayName}`}
+              onChange={(event) => setTierId(event.target.value)}
+              value={tierId}
+            >
+              {player.tierId === null && (
+                <NativeSelectOption value="">No Tier</NativeSelectOption>
+              )}
+              {tiers.map((tier) => (
+                <NativeSelectOption key={tier.id} value={tier.id}>
+                  {tier.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            <Button
+              aria-label={`Move ${player.displayName}`}
+              disabled={disabled || tierId === (player.tierId ?? "")}
+              onClick={() => onMove(player.id, tierId)}
+              type="button"
+              variant="secondary"
+            >
+              Move
+            </Button>
+          </>
+        )}
+        <Button
+          aria-label={`Remove ${player.displayName}`}
+          disabled={disabled}
+          onClick={() => onRemove(player.id)}
+          type="button"
+          variant="destructive"
+        >
+          Remove
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/** Brings a refusal into view, because the pressed button may be far below. */
+function showRefusal(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "center" });
+}
+
+/** Enough to choose from without a page of hundreds of Players. */
+const PLAYERS_SHOWN = 10;
+
+function PlayersCard({
+  disabled,
+  onMove,
+  onRemove,
+  players,
+  tiers,
+}: {
+  disabled: boolean;
+  onMove: (playerEntryId: string, tierId: string) => void;
+  onRemove: (playerEntryId: string) => void;
+  players: ManagePlayerView[];
+  /** Empty under Simple Rules, where no Player has a Tier. */
+  tiers: ManageTierView[];
+}) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const matches = players.filter((player) =>
+    player.displayName.toLowerCase().includes(query),
+  );
+  const shown = matches.slice(0, PLAYERS_SHOWN);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle aria-level={2} role="heading">
+          Unsold Players
+        </CardTitle>
+        <CardDescription>
+          {tiers.length > 0
+            ? "Remove a Player or choose another Tier. A Player already offered keeps the same Starting Price."
+            : "Remove a Player from the Auction."}{" "}
+          Sold Players and the Player on offer cannot change here.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <Field className="max-w-xs">
+          <FieldLabel htmlFor="manage-player-search">Find a Player</FieldLabel>
+          <Input
+            id="manage-player-search"
+            onChange={(event) => setSearch(event.target.value)}
+            type="search"
+            value={search}
+          />
+        </Field>
+        {shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {players.length === 0
+              ? "No unsold Players are left to change."
+              : "No unsold Player matches that name."}
+          </p>
+        ) : (
+          <ul aria-label="Unsold Players" className="flex flex-col">
+            {shown.map((player) => (
+              <PlayerRow
+                disabled={disabled}
+                key={`${player.id}:${player.tierId}`}
+                onMove={onMove}
+                onRemove={onRemove}
+                player={player}
+                tiers={tiers}
+              />
+            ))}
+          </ul>
+        )}
+        {matches.length > shown.length && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Showing {shown.length} of {matches.length}. Search to find others.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ManageConsole({
   auctionId,
   management: initialManagement,
@@ -265,7 +470,6 @@ export function ManageConsole({
   }
 
   const paused = management.status === "paused";
-  const unopenedTiers = management.tiers.filter((tier) => !tier.opened);
 
   return (
     <div className="flex flex-col gap-6">
@@ -293,7 +497,7 @@ export function ManageConsole({
             />
           </Field>
 
-          {message && <FieldError>{message}</FieldError>}
+          {message && <FieldError ref={showRefusal}>{message}</FieldError>}
           {notice && (
             <p aria-live="polite" className="text-sm" role="status">
               {notice}
@@ -375,32 +579,75 @@ export function ManageConsole({
               Budget
             </CardTitle>
             <CardDescription>
-              Increase every Team&apos;s Budget by the same whole number of
-              Credits. A Budget can never be lowered or changed for one Team.
+              Increase every Team&apos;s Budget by the same amount, or raise or
+              lower one Team&apos;s Budget. A Budget cannot be lower than what
+              the Team has already spent.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-wrap items-end gap-3">
-            <Field className="max-w-40">
-              <FieldLabel htmlFor="manage-budget">Increase by</FieldLabel>
-              <Input
-                id="manage-budget"
-                inputMode="numeric"
-                onChange={(event) => setAmount(event.target.value)}
-                value={amount}
-              />
-            </Field>
-            <Button
-              disabled={pending || amount.trim() === "" || reason.trim() === ""}
-              onClick={() =>
-                run(() => increaseBudgetAction(auctionId, { amount, reason }))
-              }
-              type="button"
-              variant="secondary"
-            >
-              Increase every Budget
-            </Button>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <Field className="max-w-40">
+                <FieldLabel htmlFor="manage-budget">Increase by</FieldLabel>
+                <Input
+                  id="manage-budget"
+                  inputMode="numeric"
+                  onChange={(event) => setAmount(event.target.value)}
+                  value={amount}
+                />
+              </Field>
+              <Button
+                disabled={
+                  pending || amount.trim() === "" || reason.trim() === ""
+                }
+                onClick={() =>
+                  run(() => increaseBudgetAction(auctionId, { amount, reason }))
+                }
+                type="button"
+                variant="secondary"
+              >
+                Increase every Budget
+              </Button>
+            </div>
+            <ul className="flex flex-col">
+              {management.teams.map((team) => (
+                <TeamBudgetRow
+                  disabled={pending || reason.trim() === ""}
+                  key={`${team.id}:${team.budget}`}
+                  onSubmit={(budget) =>
+                    run(() =>
+                      setTeamBudgetAction(auctionId, {
+                        budget,
+                        reason,
+                        teamId: team.id,
+                      }),
+                    )
+                  }
+                  team={team}
+                />
+              ))}
+            </ul>
           </CardContent>
         </Card>
+      )}
+
+      {paused && (
+        <PlayersCard
+          disabled={pending || reason.trim() === ""}
+          onMove={(playerEntryId, nextTierId) =>
+            run(() =>
+              movePlayerTierAction(auctionId, {
+                playerEntryId,
+                reason,
+                tierId: nextTierId,
+              }),
+            )
+          }
+          onRemove={(playerEntryId) =>
+            run(() => removePlayerAction(auctionId, { playerEntryId, reason }))
+          }
+          players={management.changeablePlayers}
+          tiers={management.rulesMode === "tiered" ? management.tiers : []}
+        />
       )}
 
       {paused && (
@@ -410,8 +657,8 @@ export function ManageConsole({
               Add Players
             </CardTitle>
             <CardDescription>
-              Players may only join a Tier that has not been offered yet, and a
-              Starting Price cannot change after bidding has begun.
+              A Player may join any Tier. A finished Tier becomes unfinished
+              again until the new Player has been offered.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -441,8 +688,8 @@ export function ManageConsole({
                   <FieldLabel htmlFor="manage-player-tier">Tier</FieldLabel>
                   <Select
                     items={[
-                      { label: "Choose an unopened Tier", value: "" },
-                      ...unopenedTiers.map((tier) => ({
+                      { label: "Choose a Tier", value: "" },
+                      ...management.tiers.map((tier) => ({
                         label: tier.label,
                         value: tier.id,
                       })),
@@ -451,21 +698,19 @@ export function ManageConsole({
                     value={tierId}
                   >
                     <SelectTrigger className="w-full" id="manage-player-tier">
-                      <SelectValue placeholder="Choose an unopened Tier">
+                      <SelectValue placeholder="Choose a Tier">
                         {(val: string | null) =>
                           val
-                            ? (unopenedTiers.find((t) => t.id === val)?.label ??
-                              val)
+                            ? (management.tiers.find((t) => t.id === val)
+                                ?.label ?? val)
                             : undefined
                         }
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="">
-                          Choose an unopened Tier
-                        </SelectItem>
-                        {unopenedTiers.map((tier) => (
+                        <SelectItem value="">Choose a Tier</SelectItem>
+                        {management.tiers.map((tier) => (
                           <SelectItem key={tier.id} value={tier.id}>
                             {tier.label}
                           </SelectItem>

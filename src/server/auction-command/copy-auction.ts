@@ -159,6 +159,7 @@ export async function copyAuction(
               "phone_number", "tier_id", "starting_price_override"
          from "player_entry"
         where "auction_id" = $1 and "id" = any($2::uuid[])
+          and "removed_at" is null
         order by "created_at" asc, "id" asc`,
       [parsed.sourceAuctionId, parsed.playerEntryIds],
     );

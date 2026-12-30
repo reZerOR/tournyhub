@@ -234,7 +234,7 @@ export function RulesEditor({
             <p className="font-mono text-xs text-muted-foreground">
               {unsavedSuggestions
                 ? "suggested values are not saved yet"
-                : "applies to every Team"}
+                : "applies to every Team without a custom Budget"}
             </p>
             <Button disabled={pending} type="submit">
               Save Rules

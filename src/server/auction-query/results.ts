@@ -6,6 +6,7 @@ import {
   type ResultsContactRow,
   type ResultsTeamView,
 } from "@/domain/results";
+import { TEAM_BUDGET_SQL } from "@/server/auction-query/progress";
 import type { Queryable } from "@/server/database/queryable";
 
 /**
@@ -43,21 +44,17 @@ export async function loadAuctionResults(
   auctionId: string,
 ): Promise<AuctionResults> {
   const teamsResult = await db.query<{
+    budget: null | number;
     id: string;
     name: null | string;
     position: number;
   }>(
-    `select "id", "name", "position" from "team"
-      where "auction_id" = $1
-      order by "position" asc, "created_at" asc, "id" asc`,
+    `select t."id", t."name", t."position", ${TEAM_BUDGET_SQL} as "budget"
+       from "team" t
+      where t."auction_id" = $1
+      order by t."position" asc, t."created_at" asc, t."id" asc`,
     [auctionId],
   );
-
-  const budgetResult = await db.query<{ budget: null | number }>(
-    `select "budget" from "auction_rule_set" where "auction_id" = $1`,
-    [auctionId],
-  );
-  const budget = budgetResult.rows[0]?.budget ?? 0;
 
   const salesResult = await db.query<{
     amount: number;
@@ -105,7 +102,7 @@ export async function loadAuctionResults(
       id: team.id,
       name: team.name,
       players: [],
-      remainingBudget: budget,
+      remainingBudget: team.budget ?? 0,
       rosterCount: 0,
       spentCredits: 0,
       tierCounts: {},
@@ -129,7 +126,7 @@ export async function loadAuctionResults(
     if (!team) continue;
     addTo(sale.team_id, sale.tier_id, 1);
     team.spentCredits += sale.amount;
-    team.remainingBudget = budget - team.spentCredits;
+    team.remainingBudget -= sale.amount;
     team.players.push({
       amount: sale.amount,
       displayName: sale.display_name,
@@ -225,21 +222,18 @@ export async function getResultsForCaller(
     tiersResult.rows.map((tier) => [tier.id, tier.label]),
   );
 
-  const budgetResult = await db.query<{ budget: null | number }>(
-    `select "budget" from "auction_rule_set" where "auction_id" = $1`,
-    [auctionId],
-  );
-  const budget = budgetResult.rows[0]?.budget ?? 0;
-
   const teamsResult = await db.query<{
+    budget: null | number;
     color: null | string;
     id: string;
     name: null | string;
     position: number;
   }>(
-    `select "id", "name", "position", "color" from "team"
-      where "auction_id" = $1
-      order by "position" asc, "created_at" asc, "id" asc`,
+    `select t."id", t."name", t."position", t."color",
+            ${TEAM_BUDGET_SQL} as "budget"
+       from "team" t
+      where t."auction_id" = $1
+      order by t."position" asc, t."created_at" asc, t."id" asc`,
     [auctionId],
   );
 
@@ -272,7 +266,7 @@ export async function getResultsForCaller(
     `select "id", "display_name", "phone_number", "team_id", "tier_id",
             "is_representative"
        from "player_entry"
-      where "auction_id" = $1
+      where "auction_id" = $1 and "removed_at" is null
       order by "created_at" asc, "id" asc`,
     [auctionId],
   );
@@ -313,7 +307,7 @@ export async function getResultsForCaller(
       color: team.color,
       name: team.name,
       players: [],
-      remainingBudget: budget,
+      remainingBudget: team.budget ?? 0,
       rosterCount: 0,
       spentCredits: 0,
       tierCounts: {},
@@ -355,7 +349,7 @@ export async function getResultsForCaller(
     const team = byTeam.get(sale.team_id);
     if (!team) continue;
     team.spentCredits += sale.amount;
-    team.remainingBudget = budget - team.spentCredits;
+    team.remainingBudget -= sale.amount;
     const visible = canViewPhoneNumbers({
       isOnCallerRoster: caller.teamId === sale.team_id,
       phase,

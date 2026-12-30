@@ -29,7 +29,8 @@ export async function getCopySourcesForOrganizer(
   }>(
     `select a."id", a."title", a."game", a."rules_mode", a."status",
             (select count(*)::int from "player_entry" pe
-              where pe."auction_id" = a."id") as player_count
+              where pe."auction_id" = a."id"
+                and pe."removed_at" is null) as player_count
        from "auction" a
       where a."organizer_id" = $1 and a."status" <> 'archived'
         and a."hidden_at" is null
@@ -89,7 +90,7 @@ export async function getCopySourceForOrganizer(
   }>(
     `select "id", "display_name", "tier_id", "starting_price_override"
        from "player_entry"
-      where "auction_id" = $1
+      where "auction_id" = $1 and "removed_at" is null
       order by "created_at" asc, "id" asc`,
     [sourceAuctionId],
   );

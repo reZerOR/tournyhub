@@ -23,9 +23,9 @@ export class RuleSetupError extends Error {
 }
 
 /**
- * Saves the shared Simple Rules. Every Team uses the same Budget, Bid
- * Increment, total Roster limits, and default Starting Price. Returns null
- * when the Auction is not editable by this Organizer.
+ * Saves the shared Simple Rules. Every Team uses the same Bid Increment, total
+ * Roster limits, and default Starting Price, and the same Budget unless it has
+ * its own. Returns null when the Auction is not editable by this Organizer.
  */
 export async function saveSimpleRules(
   pool: Pool,
@@ -89,8 +89,8 @@ export async function saveSimpleRules(
 }
 
 /**
- * Saves the shared Tiered Rules. Every Team uses the same Budget, Bid
- * Increment, and total Roster limits; each Tier supplies its own Starting
+ * Saves the shared Tiered Rules. Every Team uses the same Bid Increment and
+ * total Roster limits, and the same Budget unless it has its own; each Tier supplies its own Starting
  * Price and shared per-Team counts. Returns null when the Auction is not
  * editable by this Organizer.
  */

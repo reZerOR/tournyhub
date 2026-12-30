@@ -117,6 +117,28 @@ describe("updateTeam, reorderTeams, and deleteTeam", () => {
     ).rejects.toThrow(TeamSetupError);
   });
 
+  it("sets, keeps, and clears a Team's own Budget", async () => {
+    const { auctionId, organizerId } = await setup("own-budget");
+    const team = await createTeam(pool, organizerId, auctionId, {
+      budgetOverride: "250",
+      name: "Reds",
+    });
+    expect(team).toMatchObject({ budgetOverride: 250 });
+
+    // A rename that says nothing about the Budget keeps it.
+    expect(
+      await updateTeam(pool, organizerId, auctionId, team!.id, {
+        name: "Crimson",
+      }),
+    ).toMatchObject({ budgetOverride: 250, name: "Crimson" });
+    expect(
+      await updateTeam(pool, organizerId, auctionId, team!.id, {
+        budgetOverride: "",
+        name: "Crimson",
+      }),
+    ).toMatchObject({ budgetOverride: null });
+  });
+
   it("reorders Teams by the supplied order", async () => {
     const { auctionId, organizerId } = await setup("reorder");
     const first = await createTeam(pool, organizerId, auctionId, {
