@@ -1,5 +1,8 @@
 import type { AuctionStatus, CloseMode, RulesMode } from "@/domain/auction";
-import { PLAYER_OFFERED_SQL } from "@/server/auction-query/progress";
+import {
+  loadTeamMinimumStates,
+  PLAYER_OFFERED_SQL,
+} from "@/server/auction-query/progress";
 import type { Queryable } from "@/server/database/queryable";
 
 export interface ManagePersonView {
@@ -9,6 +12,8 @@ export interface ManagePersonView {
 }
 
 export interface ManageTeamView {
+  /** This Team's Budget, or null while the Rules are incomplete. */
+  budget: null | number;
   id: string;
   invitation: null | { email: string };
   name: null | string;
@@ -16,6 +21,7 @@ export interface ManageTeamView {
   playerEntry: null | { displayName: string; id: string };
   position: number;
   representative: null | ManagePersonView;
+  spentCredits: number;
 }
 
 export interface ManageTierView {
@@ -226,7 +232,14 @@ export async function getAuctionManagementForOrganizer(
     invitations.rows.map((row) => [row.team_id, row.invited_email]),
   );
 
+  const teamStates = new Map(
+    (await loadTeamMinimumStates(db, auctionId, [])).map((state) => [
+      state.id,
+      state,
+    ]),
+  );
   const teams: ManageTeamView[] = teamsResult.rows.map((team) => ({
+    budget: teamStates.get(team.id)?.budget ?? null,
     id: team.id,
     invitation: invitationByTeam.has(team.id)
       ? { email: invitationByTeam.get(team.id)! }
@@ -237,6 +250,7 @@ export async function getAuctionManagementForOrganizer(
     representative: team.representative_user_id
       ? (usersById.get(team.representative_user_id) ?? null)
       : null,
+    spentCredits: teamStates.get(team.id)?.spentCredits ?? 0,
   }));
 
   return {

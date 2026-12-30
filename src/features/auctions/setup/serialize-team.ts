@@ -5,6 +5,7 @@ import type { Tier } from "@/domain/tier";
 import type { RepresentativeView } from "@/server/auction-query/representatives";
 
 export interface SerializedTeam {
+  budgetOverride: null | number;
   color: null | string;
   id: string;
   logoHref: null | string;
@@ -15,6 +16,7 @@ export interface SerializedTeam {
 
 export function serializeTeam(team: Team, auctionId: string): SerializedTeam {
   return {
+    budgetOverride: team.budgetOverride,
     color: team.color,
     id: team.id,
     logoHref: team.logoStorageKey

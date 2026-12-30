@@ -58,6 +58,22 @@ test("an Organizer creates, renames, reorders, and removes Teams", async ({
   ).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
 
+  // A Team may have its own Budget, which stays until it is cleared.
+  const budgetDialog = await openDialog(
+    page,
+    table
+      .getByRole("row", { name: /Blues/ })
+      .getByRole("button", { name: "Edit" }),
+    "Edit Team",
+  );
+  await budgetDialog.getByText("Advanced").click();
+  await budgetDialog.getByLabel("Custom Budget (Credits)").fill("2500");
+  await budgetDialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(budgetDialog).toBeHidden();
+  await expect(table.getByRole("row", { name: /Blues/ })).toContainText(
+    "2,500 cr",
+  );
+
   // Reorder and rename.
   await page.getByRole("button", { name: "Move Blues up" }).click();
   await expect(table.getByRole("row").nth(1)).toContainText("Blues");

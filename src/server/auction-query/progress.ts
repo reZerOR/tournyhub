@@ -7,7 +7,18 @@ import type { Queryable } from "@/server/database/queryable";
  * report and the decisions made from them come from one consistent snapshot.
  */
 
+/**
+ * The Budget of the Team in the `t` row: its own Budget when the Organizer gave
+ * it one, otherwise the Auction's shared Budget. Every read of a Team's Budget
+ * uses this, so two views can never disagree about it.
+ */
+export const TEAM_BUDGET_SQL = `coalesce(t."budget_override", (
+  select budget_rules."budget" from "auction_rule_set" budget_rules
+   where budget_rules."auction_id" = t."auction_id"))`;
+
 export interface TeamMinimumState {
+  /** This Team's Budget, or null while the Rules are incomplete. */
+  budget: null | number;
   id: string;
   /** Every Player on the Roster: Player Representatives and accepted Sales. */
   rosterCount: number;
@@ -19,6 +30,7 @@ export interface TeamMinimumState {
 
 /** One Team as `TEAM_MINIMUM_STATES_SQL` returns it. */
 export interface TeamMinimumStateRow {
+  budget: null | number;
   id: string;
   spent: number;
   /** Roster counts per Tier; a Player without a Tier has a null `tierId`. */
@@ -32,6 +44,7 @@ export interface TeamMinimumStateRow {
  */
 export const TEAM_MINIMUM_STATES_SQL = `
   select t."id",
+         ${TEAM_BUDGET_SQL} as "budget",
          coalesce((
            select sum(s."amount") from "sale" s
             where s."auction_id" = $1 and s."team_id" = t."id"
@@ -72,7 +85,13 @@ export function toTeamMinimumStates(
       const index = tierId ? tierIndexById.get(tierId) : undefined;
       if (index !== undefined) tierCounts[index]! += count;
     }
-    return { id: row.id, rosterCount, spentCredits: row.spent, tierCounts };
+    return {
+      budget: row.budget,
+      id: row.id,
+      rosterCount,
+      spentCredits: row.spent,
+      tierCounts,
+    };
   });
 }
 

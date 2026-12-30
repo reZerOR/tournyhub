@@ -742,7 +742,6 @@ export async function requestConstrainedMatching(
       return reject("minimums_unresolved", auction.revision);
     }
 
-    const rules = await loadRuleSet(client, input.auctionId);
     const tierIndexById = new Map(
       state.tiers.map((tier, index) => [tier.id, index]),
     );
@@ -756,7 +755,7 @@ export async function requestConstrainedMatching(
       rosterMax: state.rosterMax,
       rosterMin: state.rosterMin,
       teams: state.teams.map((team) => ({
-        budget: rules.budget ?? 0,
+        budget: team.budget ?? 0,
         id: team.id,
         preassignedByTier: team.tierCounts,
         preassignedTotal: team.rosterCount,

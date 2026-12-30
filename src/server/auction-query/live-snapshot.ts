@@ -211,17 +211,16 @@ export async function getLiveSnapshot(
         order by "position" asc`,
         [auctionId],
       ),
-      // One read of the Rule Set serves the Budget, Roster limits, Bid Increment
-      // and Timed Close duration.
+      // One read of the Rule Set serves the Roster limits, Bid Increment and
+      // Timed Close duration. Each Team's Budget comes with its Roster state.
       db.query<{
         bid_increment: null | number;
-        budget: null | number;
         default_starting_price: null | number;
         roster_max: null | number;
         roster_min: null | number;
         timed_close_seconds: number;
       }>(
-        `select "budget", "roster_min", "roster_max", "bid_increment",
+        `select "roster_min", "roster_max", "bid_increment",
               "timed_close_seconds", "default_starting_price"
          from "auction_rule_set" where "auction_id" = $1`,
         [auctionId],
@@ -359,14 +358,16 @@ export async function getLiveSnapshot(
   );
 
   const ruleSet = rules.rows[0];
-  const budget = ruleSet?.budget ?? 0;
   const rosterMax = ruleSet?.roster_max ?? 0;
   const rosterMin = ruleSet?.roster_min ?? 0;
 
   for (const team of teams) {
     const state = minimumStateById.get(team.id);
     team.rosterCount = state?.rosterCount ?? 0;
-    team.remainingBudget = Math.max(0, budget - (state?.spentCredits ?? 0));
+    team.remainingBudget = Math.max(
+      0,
+      (state?.budget ?? 0) - (state?.spentCredits ?? 0),
+    );
   }
 
   const callerTeam =

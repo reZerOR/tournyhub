@@ -6,6 +6,7 @@ import {
   type CorrectionRejectionReason,
 } from "@/domain/live";
 import { auctionKeepsLegalCompletion } from "@/server/auction-command/legal-completion-check";
+import { TEAM_BUDGET_SQL } from "@/server/auction-query/progress";
 import {
   bumpRevision,
   findStoredCommand,
@@ -501,7 +502,7 @@ export async function directSale(
       spent_credits: number;
     }>(
       `select t."id",
-              ars."budget",
+              ${TEAM_BUDGET_SQL} as "budget",
               coalesce((
                 select count(*)::int
                   from "sale" s
@@ -518,7 +519,6 @@ export async function directSale(
                    and s."auction_id" = $1
               ), 0) as spent_credits
          from "team" t
-         join "auction_rule_set" ars on ars."auction_id" = t."auction_id"
         where t."id" = $2 and t."auction_id" = $1`,
       [input.auctionId, input.teamId],
     );

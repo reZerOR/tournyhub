@@ -16,9 +16,13 @@ import {
   changePausedConstraints,
   increaseTeamBudgets,
   replaceTeamRepresentative,
+  setTeamBudget,
   transferOwnership,
 } from "@/server/auction-command/paused-changes";
 import { selectPlayer } from "@/server/auction-command/select-player";
+import { loadAuctionResults } from "@/server/auction-query/results";
+import { getLiveSnapshot } from "@/server/auction-query/live-snapshot";
+import { getAuctionManagementForOrganizer } from "@/server/auction-query/manage";
 import { grantRealtimeAccess } from "@/server/realtime/grant";
 import {
   cleanupTestUsers,
@@ -347,6 +351,163 @@ describe("increaseTeamBudgets", () => {
       [fixture.auctionId],
     );
     expect(announcement.rows[0]!.payload.announcement).toContain("125");
+  });
+});
+
+/** The shared part of every command an Organizer sends. */
+async function base(fixture: { auctionId: string; organizerId: string }) {
+  return {
+    actorUserId: fixture.organizerId,
+    auctionId: fixture.auctionId,
+    commandId: commandId(),
+    expectedRevision: await revision(fixture.auctionId),
+    reason: "Agreed with the Teams",
+  };
+}
+
+async function remaining(fixture: LiveFixture): Promise<number[]> {
+  const access = await getLiveSnapshot(
+    pool,
+    fixture.organizerId,
+    fixture.auctionId,
+  );
+  return access!.snapshot.teams.map((team) => team.remainingBudget);
+}
+
+describe("setTeamBudget", () => {
+  it("raises and lowers one Team's Budget, only while Paused", async () => {
+    const fixture = await buildLiveAuction("team-budget");
+    const change = async (budget: number | string) =>
+      setTeamBudget(pool, {
+        ...(await base(fixture)),
+        budget,
+        teamId: fixture.redsTeamId,
+      });
+
+    expect(await change(150)).toMatchObject({ reason: "auction_not_paused" });
+    await pause(fixture);
+
+    const before = await revision(fixture.auctionId);
+    expect(await change("150")).toMatchObject({
+      result: { budget: 150, previousBudget: 100 },
+      status: "accepted",
+    });
+    expect(await revision(fixture.auctionId)).toBe(before + 1);
+    expect(await remaining(fixture)).toEqual([150, 100]);
+    expect(await change(150)).toMatchObject({ reason: "nothing_changed" });
+
+    expect(await change(40)).toMatchObject({ status: "accepted" });
+    expect(await remaining(fixture)).toEqual([40, 100]);
+    expect(await auditCount(fixture.auctionId, "set_team_budget")).toBe(2);
+
+    // An equal increase keeps the difference between the Teams.
+    await increaseTeamBudgets(pool, { ...(await base(fixture)), amount: 25 });
+    expect(await remaining(fixture)).toEqual([65, 125]);
+
+    const results = await loadAuctionResults(pool, fixture.auctionId);
+    expect(results.teams.map((team) => team.remainingBudget)).toEqual([
+      65, 125,
+    ]);
+  });
+
+  it("refuses a Budget below what the Team spent or needs", async () => {
+    const fixture = await buildLiveAuction("team-budget-floor");
+    await sellFirstPlayerToReds(fixture);
+    await pause(fixture);
+    const change = async (budget: number, teamId: string) =>
+      setTeamBudget(pool, { ...(await base(fixture)), budget, teamId });
+
+    expect(await change(9, fixture.redsTeamId)).toMatchObject({
+      reason: "budget_below_spent",
+    });
+    // The Reds have their two Players, so exactly their spend is enough.
+    expect(await change(10, fixture.redsTeamId)).toMatchObject({
+      status: "accepted",
+    });
+    // The Blues still need one Player with a Starting Price of 10.
+    expect(await change(9, fixture.bluesTeamId)).toMatchObject({
+      reason: "no_legal_completion",
+    });
+    expect(await remaining(fixture)).toEqual([0, 90 + 10]);
+  });
+
+  it("keeps room for the leading Bid the Auction resumes with", async () => {
+    const fixture = await buildLiveAuction("team-budget-leader");
+    const presentationId = await present(fixture);
+    await placeBid(pool, {
+      actorUserId: fixture.redsRepUserId,
+      amount: 10,
+      auctionId: fixture.auctionId,
+      commandId: commandId(),
+      expectedRevision: await revision(fixture.auctionId),
+      presentationId,
+      teamId: fixture.redsTeamId,
+    });
+    const next = await placeBid(pool, {
+      actorUserId: fixture.bluesRepUserId,
+      amount: 15,
+      auctionId: fixture.auctionId,
+      commandId: commandId(),
+      expectedRevision: await revision(fixture.auctionId),
+      presentationId,
+      teamId: fixture.bluesTeamId,
+    });
+    expect(next.status).toBe("accepted");
+    await pause(fixture);
+
+    const change = async (budget: number) =>
+      setTeamBudget(pool, {
+        ...(await base(fixture)),
+        budget,
+        teamId: fixture.bluesTeamId,
+      });
+    expect(await change(14)).toMatchObject({ reason: "budget_below_spent" });
+    expect(await change(15)).toMatchObject({ status: "accepted" });
+  });
+
+  it("holds a Team to its own Budget when it bids", async () => {
+    const fixture = await buildLiveAuction("team-budget-bid");
+    await pause(fixture);
+    await setTeamBudget(pool, {
+      ...(await base(fixture)),
+      budget: 10,
+      teamId: fixture.redsTeamId,
+    });
+    await resumeAuction(pool, await base(fixture));
+    const presentationId = await present(fixture);
+    const bid = async (amount: number, userId: string, teamId: string) =>
+      placeBid(pool, {
+        actorUserId: userId,
+        amount,
+        auctionId: fixture.auctionId,
+        commandId: commandId(),
+        expectedRevision: await revision(fixture.auctionId),
+        presentationId,
+        teamId,
+      });
+    expect(
+      await bid(10, fixture.bluesRepUserId, fixture.bluesTeamId),
+    ).toMatchObject({ status: "accepted" });
+    expect(
+      await bid(15, fixture.redsRepUserId, fixture.redsTeamId),
+    ).toMatchObject({ status: "rejected" });
+  });
+});
+
+describe("getAuctionManagementForOrganizer", () => {
+  it("lists each Team's Budget and what it spent", async () => {
+    const fixture = await buildLiveAuction("manage-view");
+    await sellFirstPlayerToReds(fixture);
+    await pause(fixture);
+    const management = await getAuctionManagementForOrganizer(
+      pool,
+      fixture.organizerId,
+      fixture.auctionId,
+    );
+    expect(management!.teams).toMatchObject([
+      { budget: 100, spentCredits: 10 },
+      { budget: 100, spentCredits: 0 },
+    ]);
   });
 });
 

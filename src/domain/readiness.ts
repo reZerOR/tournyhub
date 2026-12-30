@@ -31,6 +31,8 @@ export interface ReadinessIssue {
 }
 
 export interface ReadinessTeam {
+  /** This Team's own Budget, used instead of the shared one when set. */
+  budgetOverride?: null | number;
   id: string;
   name: null | string;
   preassignedCount: number;
@@ -98,7 +100,7 @@ export function tieredFeasibilityIssues(
     }));
 
   const completionTeams = input.teams.map((team) => ({
-    budget,
+    budget: team.budgetOverride ?? budget,
     preassignedByTier: tiers.map(
       (tier) => team.preassignedByTier?.[tier.id] ?? 0,
     ),
@@ -256,7 +258,7 @@ function evaluateSimpleReadiness({
 
   if (rulesComplete && teams.length >= 2 && playerEntryCount > 0) {
     const completionTeams: CompletionTeam[] = teams.map((team) => ({
-      budget: ruleSet.budget,
+      budget: team.budgetOverride ?? ruleSet.budget,
       preassignedCount: team.preassignedCount,
       spent: 0,
     }));

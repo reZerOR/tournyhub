@@ -21,7 +21,7 @@ This is the logical data contract for implementation. Migration files become the
 - Tier: Auction-local ordered label, Starting Price, shared minimum and maximum
 - Custom Player Field Definition
 - Player Entry: required display name plus optional role, External Player ID, phone, Tier, Starting Price override, and custom values
-- Team: unique Auction-local name, optional logo/color, representative type, Budget state
+- Team: unique Auction-local name, optional logo/color, representative type, optional Budget of its own
 - Team Roster Entry: preassigned Player Representative, Sale, or Forced Assignment source
 - Team Invitation: email target, single-use token digest, status, expiry, supersession, and acceptance
 

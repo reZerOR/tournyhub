@@ -26,6 +26,7 @@ import {
   changeConstraintsAction,
   increaseBudgetAction,
   replaceRepresentativeAction,
+  setTeamBudgetAction,
   transferOwnershipAction,
   type ManageResult,
 } from "@/features/auctions/manage/manage-actions";
@@ -177,6 +178,66 @@ function RepresentativeRow({
   );
 }
 
+function TeamBudgetRow({
+  disabled,
+  onSubmit,
+  team,
+}: {
+  disabled: boolean;
+  onSubmit: (budget: string) => void;
+  team: ManageTeamView;
+}) {
+  const [budget, setBudget] = useState(text(team.budget));
+  const name = team.name ?? "Unnamed Team";
+  return (
+    <li className="flex flex-wrap items-end justify-between gap-3 border-b py-3 last:border-0">
+      <div className="flex flex-col gap-1">
+        <span className="font-medium">{name}</span>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          Spent {team.spentCredits.toLocaleString("en-US")} · Remaining{" "}
+          {((team.budget ?? 0) - team.spentCredits).toLocaleString("en-US")}
+        </span>
+      </div>
+      <form
+        className="flex items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit(budget);
+        }}
+      >
+        <Field className="max-w-40">
+          <FieldLabel htmlFor={`manage-team-budget-${team.id}`}>
+            {name} Budget
+          </FieldLabel>
+          <Input
+            id={`manage-team-budget-${team.id}`}
+            inputMode="numeric"
+            onChange={(event) => setBudget(event.target.value)}
+            value={budget}
+          />
+        </Field>
+        <Button
+          aria-label={`Change ${name} Budget`}
+          disabled={
+            disabled ||
+            budget.trim() === "" ||
+            budget.trim() === text(team.budget)
+          }
+          type="submit"
+          variant="secondary"
+        >
+          Change
+        </Button>
+      </form>
+    </li>
+  );
+}
+
+/** Brings a refusal into view, because the pressed button may be far below. */
+function showRefusal(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "center" });
+}
+
 export function ManageConsole({
   auctionId,
   management: initialManagement,
@@ -293,7 +354,7 @@ export function ManageConsole({
             />
           </Field>
 
-          {message && <FieldError>{message}</FieldError>}
+          {message && <FieldError ref={showRefusal}>{message}</FieldError>}
           {notice && (
             <p aria-live="polite" className="text-sm" role="status">
               {notice}
@@ -375,30 +436,53 @@ export function ManageConsole({
               Budget
             </CardTitle>
             <CardDescription>
-              Increase every Team&apos;s Budget by the same whole number of
-              Credits. A Budget can never be lowered or changed for one Team.
+              Increase every Team&apos;s Budget by the same amount, or raise or
+              lower one Team&apos;s Budget. A Budget cannot be lower than what
+              the Team has already spent.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-wrap items-end gap-3">
-            <Field className="max-w-40">
-              <FieldLabel htmlFor="manage-budget">Increase by</FieldLabel>
-              <Input
-                id="manage-budget"
-                inputMode="numeric"
-                onChange={(event) => setAmount(event.target.value)}
-                value={amount}
-              />
-            </Field>
-            <Button
-              disabled={pending || amount.trim() === "" || reason.trim() === ""}
-              onClick={() =>
-                run(() => increaseBudgetAction(auctionId, { amount, reason }))
-              }
-              type="button"
-              variant="secondary"
-            >
-              Increase every Budget
-            </Button>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <Field className="max-w-40">
+                <FieldLabel htmlFor="manage-budget">Increase by</FieldLabel>
+                <Input
+                  id="manage-budget"
+                  inputMode="numeric"
+                  onChange={(event) => setAmount(event.target.value)}
+                  value={amount}
+                />
+              </Field>
+              <Button
+                disabled={
+                  pending || amount.trim() === "" || reason.trim() === ""
+                }
+                onClick={() =>
+                  run(() => increaseBudgetAction(auctionId, { amount, reason }))
+                }
+                type="button"
+                variant="secondary"
+              >
+                Increase every Budget
+              </Button>
+            </div>
+            <ul className="flex flex-col">
+              {management.teams.map((team) => (
+                <TeamBudgetRow
+                  disabled={pending || reason.trim() === ""}
+                  key={`${team.id}:${team.budget}`}
+                  onSubmit={(budget) =>
+                    run(() =>
+                      setTeamBudgetAction(auctionId, {
+                        budget,
+                        reason,
+                        teamId: team.id,
+                      }),
+                    )
+                  }
+                  team={team}
+                />
+              ))}
+            </ul>
           </CardContent>
         </Card>
       )}

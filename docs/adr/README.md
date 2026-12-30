@@ -15,3 +15,4 @@
 - [0013: Direct Assignment during Pause](0013-direct-assignment-during-pause.md)
 - [0014: Validate Bids before locking and commit them at one revision](0014-validate-bids-before-locking.md)
 - [0015: Adopt the Keycap interface](0015-adopt-the-keycap-interface.md)
+- [0016: Allow unequal Budgets](0016-allow-unequal-budgets.md)

@@ -105,7 +105,7 @@ export async function loadTeamsAction(
 
 export async function createTeamAction(
   auctionId: string,
-  input: { color: string; name: string },
+  input: { budgetOverride: string; color: string; name: string },
 ): Promise<TeamResult> {
   const session = await getCurrentSession();
   if (!session) return { message: "Sign in to save changes.", status: "error" };
@@ -122,7 +122,7 @@ export async function createTeamAction(
 export async function updateTeamAction(
   auctionId: string,
   teamId: string,
-  input: { color: string; name: string },
+  input: { budgetOverride: string; color: string; name: string },
 ): Promise<TeamResult> {
   const session = await getCurrentSession();
   if (!session) return { message: "Sign in to save changes.", status: "error" };
