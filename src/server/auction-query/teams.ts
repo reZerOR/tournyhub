@@ -4,6 +4,7 @@ import type { Queryable } from "@/server/database/queryable";
 
 export interface TeamRow {
   auction_id: string;
+  budget_override: null | number;
   color: null | string;
   created_at: Date;
   id: string;
@@ -19,6 +20,7 @@ export interface TeamRow {
 export function mapTeamRow(row: TeamRow): Team {
   return {
     auctionId: row.auction_id,
+    budgetOverride: row.budget_override,
     color: row.color,
     createdAt: row.created_at,
     id: row.id,

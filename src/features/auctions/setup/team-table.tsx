@@ -90,6 +90,7 @@ interface TeamTableProps {
     teamId: string,
   ) => void;
   pending?: boolean;
+  sharedBudget: null | number;
   teams: SerializedTeam[];
 }
 
@@ -101,6 +102,7 @@ export function TeamTable({
   onRemoveLogoClick,
   onUploadLogoSubmit,
   pending = false,
+  sharedBudget,
   teams,
 }: TeamTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([
@@ -182,6 +184,22 @@ export function TeamTable({
         accessorKey: "color",
         header: "Color",
         cell: ({ row }) => <ColorSwatch color={row.original.color} />,
+      },
+      {
+        id: "budget",
+        header: "Budget",
+        cell: ({ row }) => {
+          const own = row.original.budgetOverride;
+          const budget = own ?? sharedBudget;
+          return (
+            <span className="flex items-baseline gap-2 font-mono text-xs tabular-nums">
+              {budget === null ? "—" : `${budget.toLocaleString("en-US")} cr`}
+              {own !== null && (
+                <span className="text-muted-foreground">custom</span>
+              )}
+            </span>
+          );
+        },
       },
       {
         id: "logo",
@@ -317,6 +335,7 @@ export function TeamTable({
       onRemoveLogoClick,
       onUploadLogoSubmit,
       pending,
+      sharedBudget,
       teams,
     ],
   );

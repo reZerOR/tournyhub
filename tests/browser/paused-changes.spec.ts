@@ -119,3 +119,44 @@ test("increases every Budget equally and cancels the Auction while Paused", asyn
     await setup.dispose();
   }
 });
+
+test("raises and lowers one Team's Budget while Paused", async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const setup = await setupLiveAuction(browser, page, {
+    title: "Team Budget Auction",
+  });
+
+  try {
+    await page.getByRole("button", { name: "Pause Auction" }).click();
+    await expect(pausedCover(page)).toBeVisible();
+    await page.getByRole("link", { name: "Manage Changes" }).click();
+    await expect(page).toHaveURL(/\/manage$/);
+    await page.getByLabel("Reason for this change").fill("Agreed by Teams");
+
+    const redsBudget = page.getByLabel("Reds Budget", { exact: true });
+    const changeReds = page.getByRole("button", { name: "Change Reds Budget" });
+    await redsBudget.fill("140");
+    await changeReds.click();
+    await expect(page.getByText("Team Budget changed.")).toBeVisible();
+
+    // The other participants see the raise without a reload.
+    const redsOnBluesPage = setup.bluesRepPage
+      .getByRole("region", { name: "Team Rosters" })
+      .getByRole("listitem", { exact: true, name: "Reds" });
+    await expect(redsOnBluesPage).toContainText("140", { timeout: 20_000 });
+
+    await redsBudget.fill("60");
+    await changeReds.click();
+    await expect(redsOnBluesPage).toContainText("60", { timeout: 20_000 });
+
+    // Lower than the one Player the Reds still need is refused.
+    await redsBudget.fill("5");
+    await changeReds.click();
+    await expect(page.getByText(/no Legal Completion/)).toBeVisible();
+  } finally {
+    await setup.dispose();
+  }
+});

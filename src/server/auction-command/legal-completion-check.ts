@@ -120,7 +120,7 @@ export function toFeasibility(
   const defaultStartingPrice = rules.default_starting_price ?? 0;
 
   const teams: FeasibilityTeam[] = rosterStates.map((team) => ({
-    budget: rules.budget!,
+    budget: team.budget!,
     id: team.id,
     preassignedByTier: team.tierCounts,
     preassignedTotal: team.rosterCount,
@@ -237,6 +237,57 @@ export async function auctionKeepsLegalCompletion(
       spent: team.spent,
     })),
   }).possible;
+}
+
+/** The highest accepted Bid on the Player currently on offer. */
+export interface LeadingBid {
+  amount: number;
+  playerEntryId: string;
+  teamId: string;
+  tierId: null | string;
+}
+
+/** The leading Bid a Paused Auction resumes with, or null without one. */
+export async function loadLeadingBid(
+  db: Queryable,
+  auctionId: string,
+): Promise<LeadingBid | null> {
+  const result = await db.query<LeadingBid>(
+    `select ba."amount", ba."team_id" as "teamId",
+            pp."player_entry_id" as "playerEntryId", pe."tier_id" as "tierId"
+       from "player_presentation" pp
+       join "player_entry" pe on pe."id" = pp."player_entry_id"
+       join "bid_attempt" ba
+         on ba."presentation_id" = pp."id" and ba."status" = 'accepted'
+      where pp."auction_id" = $1 and pp."state" in ('open', 'closing')
+      order by ba."amount" desc limit 1`,
+    [auctionId],
+  );
+  return result.rows[0] ?? null;
+}
+
+/**
+ * `auctionKeepsLegalCompletion` for a change made while Paused. A Player on
+ * offer may already have a leading Bid, and closing turns that Bid into a Sale
+ * without judging it again, so the change must leave room for it.
+ */
+export async function pausedChangeKeepsLegalCompletion(
+  client: Queryable,
+  { auctionId, rulesMode }: { auctionId: string; rulesMode: RulesMode },
+): Promise<boolean> {
+  const leading = await loadLeadingBid(client, auctionId);
+  if (!leading) {
+    return auctionKeepsLegalCompletion(client, { auctionId, rulesMode });
+  }
+  const feasibility = await loadFeasibility(client, auctionId);
+  if (!feasibility) return false;
+  return bidKeepsLegalCompletion(feasibility, {
+    amount: leading.amount,
+    excludePlayerEntryId: leading.playerEntryId,
+    playerTierId: leading.tierId,
+    rulesMode,
+    teamId: leading.teamId,
+  });
 }
 
 /**

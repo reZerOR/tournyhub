@@ -8,6 +8,7 @@ import {
   resolveOfferedStartingPrice,
 } from "@/domain/rules";
 import { lockEditableAuction } from "@/server/auction-command/lock-editable-auction";
+import { TEAM_BUDGET_SQL } from "@/server/auction-query/progress";
 import { loadReadinessInput } from "@/server/auction-query/readiness";
 import { isUniqueViolation } from "@/server/database/pg-error";
 
@@ -121,13 +122,15 @@ export async function startAuction(
       [auctionId],
     );
     const teams = await client.query<{
+      budget: number;
       id: string;
       name: null | string;
       position: number;
     }>(
-      `select "id", "name", "position" from "team"
-        where "auction_id" = $1
-       order by "position" asc, "created_at" asc, "id" asc`,
+      `select t."id", t."name", t."position", ${TEAM_BUDGET_SQL} as "budget"
+         from "team" t
+        where t."auction_id" = $1
+        order by t."position" asc, t."created_at" asc, t."id" asc`,
       [auctionId],
     );
     const tiers = await client.query<{
@@ -177,6 +180,7 @@ export async function startAuction(
         rules_mode: rulesMode,
       },
       teams: teams.rows.map((team) => ({
+        budget: team.budget,
         id: team.id,
         name: team.name,
         position: team.position,

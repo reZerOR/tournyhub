@@ -107,8 +107,9 @@ export async function createTeam(
 
     const inserted = await client.query<TeamRow>(
       `insert into "team"
-          ("auction_id", "name", "normalized_name", "color", "position")
-       values ($1, $2, $3, $4, $5)
+          ("auction_id", "name", "normalized_name", "color", "position",
+           "budget_override")
+       values ($1, $2, $3, $4, $5, $6)
        returning *`,
       [
         auctionId,
@@ -116,6 +117,7 @@ export async function createTeam(
         normalizeTeamName(parsed.name),
         parsed.color,
         position,
+        parsed.budgetOverride,
       ],
     );
     await markAuctionDraft(client, auctionId);
@@ -132,7 +134,7 @@ export async function createTeam(
   }
 }
 
-/** Renames or recolors a Team. Returns null when it is not editable by this Organizer. */
+/** Changes a Team's name, color, or own Budget. Returns null when it is not editable by this Organizer. */
 export async function updateTeam(
   pool: Pool,
   organizerId: string,
@@ -159,6 +161,8 @@ export async function updateTeam(
           set "name" = $3,
               "normalized_name" = $4,
               "color" = $5,
+              "budget_override" =
+                case when $6 then $7::integer else "budget_override" end,
               "updated_at" = now()
         where "id" = $1 and "auction_id" = $2
         returning *`,
@@ -168,6 +172,8 @@ export async function updateTeam(
         parsed.name,
         normalizeTeamName(parsed.name),
         parsed.color,
+        parsed.budgetOverride !== undefined,
+        parsed.budgetOverride ?? null,
       ],
     );
     await markAuctionDraft(client, auctionId);

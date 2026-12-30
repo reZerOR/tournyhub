@@ -87,7 +87,7 @@ A Team Representative who is not a Player in the Auction. An Outside Representat
 _Avoid_: Non-playing leader
 
 **Budget**:
-The total number of Credits available to a Team in an Auction. Every Team begins the Auction with the same Budget.
+The total number of Credits available to a Team in an Auction. Teams share one Budget unless the Organizer gives a Team its own, during setup or while paused.
 _Avoid_: Wallet, balance, money
 
 **Credit**:
@@ -95,7 +95,7 @@ A whole-number, virtual, non-cash unit used only for bidding within an Auction.
 _Avoid_: Currency, coin, money
 
 **Simple Rules**:
-An Auction rule mode with a shared starting Budget, minimum and maximum Roster sizes, and an Auction-wide default Starting Price that individual Players may override.
+An Auction rule mode with a shared starting Budget that a Team's own Budget may replace, minimum and maximum Roster sizes, and an Auction-wide default Starting Price that individual Players may override.
 
 **Suggested Rules**:
 Roster sizes, Budget, Starting Price, Bid Increment, and Tier limits that TournyHub calculates from an Auction's Players and Teams during setup. The Organizer may take, change, or ignore each one.

@@ -58,6 +58,18 @@ describe("evaluateReadiness", () => {
     expect(readiness.errors).toEqual([]);
   });
 
+  it("judges each Team by its own Budget when it has one", () => {
+    const { teams } = input();
+    const withBudget = (budgetOverride: number) =>
+      evaluateReadiness(
+        input({ teams: [{ ...teams[0]!, budgetOverride }, teams[1]!] }),
+      );
+
+    // Two Players at 10 Credits each are the least a Team can finish with.
+    expect(withBudget(20).ready).toBe(true);
+    expect(groups(withBudget(19))).toEqual(["feasibility"]);
+  });
+
   it("requires at least two named Teams", () => {
     const readiness = evaluateReadiness(
       input({

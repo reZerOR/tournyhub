@@ -13,13 +13,17 @@ import {
   changeConstraintsInputSchema,
   increaseBudgetInputSchema,
   replaceRepresentativeInputSchema,
+  setTeamBudgetInputSchema,
   transferOwnershipInputSchema,
 } from "@/domain/paused-changes";
 import {
   PLAYER_ENTRY_LIMITS,
   playerEntryInputSchema,
 } from "@/domain/player-entry";
-import { auctionKeepsLegalCompletion } from "@/server/auction-command/legal-completion-check";
+import {
+  loadLeadingBid,
+  pausedChangeKeepsLegalCompletion,
+} from "@/server/auction-command/legal-completion-check";
 import {
   bumpRevision,
   findStoredCommand,
@@ -355,7 +359,7 @@ export async function replaceTeamRepresentative(
 
     if (
       auction.status === "paused" &&
-      !(await auctionKeepsLegalCompletion(client, {
+      !(await pausedChangeKeepsLegalCompletion(client, {
         auctionId: input.auctionId,
         rulesMode: auction.rulesMode,
       }))
@@ -493,13 +497,14 @@ export interface IncreaseBudgetCommandInput extends ManageCommandInput {
 
 export interface BudgetIncreaseResult {
   amount: number;
+  /** The shared Budget after the increase. */
   budget: number;
 }
 
 /**
  * Increases every Team's Budget by the same whole-number amount while the
- * Auction is Paused. A Budget can never be decreased or changed for one Team
- * alone, so no Team is advantaged by a correction.
+ * Auction is Paused. A Team with its own Budget gets the same increase, so the
+ * difference between Teams does not change.
  */
 export async function increaseTeamBudgets(
   pool: Pool,
@@ -530,18 +535,138 @@ export async function increaseTeamBudgets(
       return reject("auction_not_editable", auction.revision);
     }
 
+    const ownBudgets = await client.query(
+      `update "team"
+          set "budget_override" = "budget_override" + $2, "updated_at" = now()
+        where "auction_id" = $1 and "budget_override" is not null`,
+      [input.auctionId, parsed.amount],
+    );
+
     const result: BudgetIncreaseResult = {
       amount: parsed.amount,
       budget: updated.rows[0]!.budget,
     };
     const revision = await commitChange(client, {
       actorUserId: input.actorUserId,
-      announcement: `Every Team's Budget increased by ${parsed.amount} Credits to ${updated.rows[0]!.budget}.`,
+      announcement: ownBudgets.rowCount
+        ? `Every Team's Budget increased by ${parsed.amount} Credits.`
+        : `Every Team's Budget increased by ${parsed.amount} Credits to ${result.budget}.`,
       auction,
       auctionId: input.auctionId,
       commandId: input.commandId,
       details: { amount: result.amount, budget: result.budget },
       kind: "increase_budget",
+      reason,
+      result,
+    });
+    await client.query("commit");
+    return { result, revision, status: "accepted" };
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export interface SetTeamBudgetCommandInput extends ManageCommandInput {
+  budget: number | string;
+  teamId: string;
+}
+
+export interface TeamBudgetResult {
+  budget: number;
+  previousBudget: number;
+  teamId: string;
+}
+
+/**
+ * Raises or lowers one Team's Budget while the Auction is Paused. The new
+ * Budget must cover what the Team has already spent and any leading Bid it
+ * holds, and lowering it must leave a Legal Completion. Every participant sees
+ * the old and the new amount.
+ */
+export async function setTeamBudget(
+  pool: Pool,
+  input: SetTeamBudgetCommandInput,
+): Promise<LiveCommandOutcome<TeamBudgetResult>> {
+  const parsed = setTeamBudgetInputSchema.parse(input);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const opened = await openManage<TeamBudgetResult>(client, input, [
+      "paused",
+    ]);
+    if ("failure" in opened) {
+      await client.query("rollback");
+      return opened.failure;
+    }
+    const { auction, reason } = opened;
+
+    const team = await client.query<{ name: null | string }>(
+      `select "name" from "team" where "id" = $1 and "auction_id" = $2`,
+      [parsed.teamId, input.auctionId],
+    );
+    const states = await loadTeamMinimumStates(client, input.auctionId, []);
+    const state = states.find((candidate) => candidate.id === parsed.teamId);
+    if (!team.rowCount || !state) {
+      await client.query("rollback");
+      return reject("team_not_in_auction", auction.revision);
+    }
+    if (state.budget === null) {
+      await client.query("rollback");
+      return reject("auction_not_editable", auction.revision);
+    }
+    if (state.budget === parsed.budget) {
+      await client.query("rollback");
+      return reject("nothing_changed", auction.revision);
+    }
+
+    const leading = await loadLeadingBid(client, input.auctionId);
+    const committed =
+      state.spentCredits +
+      (leading?.teamId === parsed.teamId ? leading.amount : 0);
+    if (parsed.budget < committed) {
+      await client.query("rollback");
+      return reject("budget_below_spent", auction.revision);
+    }
+
+    // A Team back on the shared amount needs no Budget of its own.
+    await client.query(
+      `update "team"
+          set "budget_override" = nullif($3::integer, (
+                select "budget" from "auction_rule_set"
+                 where "auction_id" = $2)),
+              "updated_at" = now()
+        where "id" = $1 and "auction_id" = $2`,
+      [parsed.teamId, input.auctionId, parsed.budget],
+    );
+
+    // More Credits can never break a Legal Completion, only fewer can.
+    if (
+      parsed.budget < state.budget &&
+      !(await pausedChangeKeepsLegalCompletion(client, {
+        auctionId: input.auctionId,
+        rulesMode: auction.rulesMode,
+      }))
+    ) {
+      await client.query("rollback");
+      return reject("no_legal_completion", auction.revision);
+    }
+
+    const result: TeamBudgetResult = {
+      budget: parsed.budget,
+      previousBudget: state.budget,
+      teamId: parsed.teamId,
+    };
+    const revision = await commitChange(client, {
+      actorUserId: input.actorUserId,
+      announcement: `The Organizer changed the ${team.rows[0]!.name ?? "Team"} Budget from ${state.budget} to ${parsed.budget} Credits.`,
+      auction,
+      auctionId: input.auctionId,
+      commandId: input.commandId,
+      details: { ...result },
+      kind: "set_team_budget",
       reason,
       result,
     });
@@ -818,7 +943,7 @@ export async function changePausedConstraints(
     }
 
     if (
-      !(await auctionKeepsLegalCompletion(client, {
+      !(await pausedChangeKeepsLegalCompletion(client, {
         auctionId: input.auctionId,
         rulesMode: auction.rulesMode,
       }))
